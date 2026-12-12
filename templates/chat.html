@@ -22,11 +22,18 @@
     #composer input { flex: 1; padding: 0.75rem; font-size: 1rem; }
     #composer button { padding: 0.75rem 1.25rem; font-size: 1rem; }
     a.back { font-size: 0.85rem; }
+    .chat-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    #clear { padding: 0.4rem 0.8rem; font-size: 0.9rem; border: 1px solid #ddd; border-radius: 8px; background: white; }
+    #clear.confirm { border-color: #ef4444; color: #ef4444; }
+    .empty { color: #888; text-align: center; padding: 2rem 0; }
   </style>
 </head>
 <body>
   {% include "_nav.html" %}
-  <h1>Ask the household</h1>
+  <div class="chat-head">
+    <h1>Ask the household</h1>
+    <button id="clear" type="button">Clear chat</button>
+  </div>
 
   <div class="toggle" id="toggle">
     {% for p in profiles %}
@@ -42,29 +49,80 @@
   </form>
 
 <script>
-let profile = {{ profiles[0] | tojson }};
-let history = [];
-
-const toggle = document.getElementById('toggle');
-toggle.querySelectorAll('button').forEach(btn => {
-  if (btn.dataset.name === profile) btn.classList.add('active');
-  btn.addEventListener('click', () => {
-    profile = btn.dataset.name;
-    history = [];
-    document.getElementById('log').innerHTML = '';
-    toggle.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
-  });
-});
+const PROFILES = {{ profiles | tojson }};
+// remember which person this device last used (per-device convenience only;
+// the conversation itself is saved on the server)
+let profile = PROFILES[0];
+try {
+  const saved = localStorage.getItem('chatProfile');
+  if (PROFILES.includes(saved)) profile = saved;
+} catch (e) {}
 
 const log = document.getElementById('log');
+const toggle = document.getElementById('toggle');
+
 function addMsg(role, text, pending) {
+  const empty = log.querySelector('.empty');
+  if (empty) empty.remove();
   const div = document.createElement('div');
   div.className = 'msg ' + role + (pending ? ' pending' : '');
   div.textContent = text;
   log.appendChild(div);
-  log.scrollTop = log.scrollHeight;
+  div.scrollIntoView({ block: 'end' });
   return div;
 }
+
+function showEmpty() {
+  log.innerHTML = '<div class="empty">No messages yet.</div>';
+}
+
+async function loadHistory() {
+  const want = profile;
+  log.innerHTML = '';
+  try {
+    const res = await fetch('/chat/history?profile=' + encodeURIComponent(want));
+    const data = await res.json();
+    if (want !== profile) return; // switched people while loading
+    if (!data.messages.length) return showEmpty();
+    data.messages.forEach(m => addMsg(m.role, m.content));
+  } catch (e) {
+    showEmpty();
+  }
+}
+
+function selectProfile(name) {
+  profile = name;
+  try { localStorage.setItem('chatProfile', name); } catch (e) {}
+  toggle.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.name === name));
+  resetClear();
+  loadHistory();
+}
+
+toggle.querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => selectProfile(btn.dataset.name));
+});
+
+// two-tap clear (the browser's confirm() dialog isn't reliable in a home-screen app)
+const clearBtn = document.getElementById('clear');
+let clearTimer = null;
+function resetClear() {
+  clearBtn.classList.remove('confirm');
+  clearBtn.textContent = 'Clear chat';
+  clearTimeout(clearTimer);
+}
+clearBtn.addEventListener('click', async () => {
+  if (!clearBtn.classList.contains('confirm')) {
+    clearBtn.classList.add('confirm');
+    clearBtn.textContent = 'Tap again to clear';
+    clearTimer = setTimeout(resetClear, 3000);
+    return;
+  }
+  resetClear();
+  await fetch('/chat/clear', { method: 'POST', body: new URLSearchParams({ profile }) });
+  showEmpty();
+});
+
+selectProfile(profile);
 
 document.getElementById('composer').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -75,15 +133,19 @@ document.getElementById('composer').addEventListener('submit', async (e) => {
   addMsg('user', text);
   const pendingDiv = addMsg('assistant', '...', true);
 
-  const res = await fetch('/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ profile, message: text, history }),
-  });
-  const data = await res.json();
+  try {
+    const res = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, message: text }),
+    });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    pendingDiv.textContent = data.reply;
+  } catch (e) {
+    pendingDiv.textContent = "Sorry, something went wrong -- try again.";
+  }
   pendingDiv.classList.remove('pending');
-  pendingDiv.textContent = data.reply;
-  history = data.history;
 });
 </script>
 </body>

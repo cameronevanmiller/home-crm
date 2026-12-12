@@ -1,49 +1,185 @@
 """The only code allowed to touch the database.
 
-The AI agent (added later) will call these same functions as its
-tools, so the model never runs raw SQL against the family's data.
+The AI agent calls these same functions as its tools, so the model
+never runs raw SQL against the family's data.
 """
+import calendar as calendar_mod
+import json
+from datetime import date, datetime, timedelta
+
 from .db import get_conn
 
+RECURRENCES = ("daily", "weekly", "monthly", "yearly")
+
+
+# ---------------------------------------------------------------- people
 
 def list_people():
     with get_conn() as conn:
         return [dict(r) for r in conn.execute("SELECT * FROM people ORDER BY id")]
 
 
-def add_event(title, starts_at, created_by, ends_at=None, location=None, notes=None, assigned_to=None):
+# ---------------------------------------------------------------- events
+
+EVENT_FIELDS = (
+    "title", "starts_at", "ends_at", "location", "notes", "assigned_to",
+    "all_day", "recurrence", "recur_until",
+)
+
+
+def add_event(title, starts_at, created_by, ends_at=None, location=None, notes=None,
+              assigned_to=None, all_day=False, recurrence=None, recur_until=None):
     with get_conn() as conn:
         cur = conn.execute(
-            "INSERT INTO events (title, starts_at, ends_at, location, notes, created_by, assigned_to) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (title, starts_at, ends_at, location, notes, created_by, assigned_to),
+            "INSERT INTO events (title, starts_at, ends_at, location, notes, created_by, "
+            "assigned_to, all_day, recurrence, recur_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (title, starts_at, ends_at, location, notes, created_by, assigned_to,
+             1 if all_day else 0, recurrence, recur_until),
         )
         conn.commit()
         return cur.lastrowid
 
 
-def list_events(upcoming_only=True):
+def get_event(event_id):
+    """The raw event row (no joined names), or None."""
     with get_conn() as conn:
-        q = "SELECT events.*, p1.name AS created_by_name, p2.name AS assigned_to_name, " \
-            "p1.color AS created_by_color, p2.color AS assigned_to_color " \
-            "FROM events " \
-            "JOIN people p1 ON p1.id = events.created_by " \
-            "LEFT JOIN people p2 ON p2.id = events.assigned_to "
-        if upcoming_only:
-            q += "WHERE date(starts_at) >= date('now') "
-        q += "ORDER BY starts_at"
-        return [dict(r) for r in conn.execute(q)]
+        row = conn.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def update_event(event_id, **changes):
+    """Updates only the fields passed in. Returns True if the event exists."""
+    fields = {k: v for k, v in changes.items() if k in EVENT_FIELDS}
+    with get_conn() as conn:
+        if not fields:
+            return conn.execute("SELECT 1 FROM events WHERE id = ?", (event_id,)).fetchone() is not None
+        sets = ", ".join(f"{k} = ?" for k in fields)
+        cur = conn.execute(f"UPDATE events SET {sets} WHERE id = ?", (*fields.values(), event_id))
+        conn.commit()
+        return cur.rowcount > 0
 
 
 def delete_event(event_id):
+    """Deletes the event (every repeat, if it repeats). Returns True if it existed."""
     with get_conn() as conn:
-        conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
+        cur = conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
         conn.commit()
+        return cur.rowcount > 0
 
+
+_EVENT_SELECT = (
+    "SELECT events.*, p1.name AS created_by_name, p2.name AS assigned_to_name, "
+    "p1.color AS created_by_color, p2.color AS assigned_to_color "
+    "FROM events "
+    "JOIN people p1 ON p1.id = events.created_by "
+    "LEFT JOIN people p2 ON p2.id = events.assigned_to "
+)
+
+
+def get_event_full(event_id):
+    with get_conn() as conn:
+        row = conn.execute(_EVENT_SELECT + "WHERE events.id = ?", (event_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def _all_events():
+    with get_conn() as conn:
+        return [dict(r) for r in conn.execute(_EVENT_SELECT + "ORDER BY starts_at")]
+
+
+def _add_months(dt, n):
+    m = dt.month - 1 + n
+    year, month = dt.year + m // 12, m % 12 + 1
+    return dt.replace(year=year, month=month, day=min(dt.day, calendar_mod.monthrange(year, month)[1]))
+
+
+def _nth(base, recurrence, n):
+    if recurrence == "daily":
+        return base + timedelta(days=n)
+    if recurrence == "weekly":
+        return base + timedelta(weeks=n)
+    if recurrence == "monthly":
+        return _add_months(base, n)
+    if recurrence == "yearly":
+        return _add_months(base, 12 * n)
+    return base
+
+
+def occurrences(event, start, end):
+    """Yields a copy of `event` for each time it happens overlapping the
+    dates start..end (inclusive), with starts_at/ends_at moved to that time."""
+    base = datetime.fromisoformat(event["starts_at"])
+    length = timedelta(0)
+    if event.get("ends_at"):
+        length = max(datetime.fromisoformat(event["ends_at"]) - base, timedelta(0))
+    recurrence = event.get("recurrence") if event.get("recurrence") in RECURRENCES else None
+    until = date.fromisoformat(event["recur_until"][:10]) if event.get("recur_until") else None
+
+    n = 0
+    # jump close to `start` instead of stepping through years of daily repeats
+    step_days = {"daily": 1, "weekly": 7}.get(recurrence)
+    if step_days:
+        gap = (start - base.date()).days - length.days
+        n = max(0, gap // step_days - 1)
+
+    while n < 10000:
+        s = _nth(base, recurrence, n)
+        if s.date() > end or (until and s.date() > until):
+            break
+        e = s + length
+        if e.date() >= start:
+            occ = dict(event)
+            occ["starts_at"] = s.isoformat(timespec="minutes")
+            occ["ends_at"] = e.isoformat(timespec="minutes") if event.get("ends_at") else None
+            yield occ
+        if not recurrence:
+            break
+        n += 1
+
+
+def events_between(start, end):
+    """Every occurrence (repeats expanded) overlapping start..end, sorted."""
+    out = []
+    for ev in _all_events():
+        out.extend(occurrences(ev, start, end))
+    out.sort(key=lambda e: e["starts_at"])
+    return out
+
+
+def list_events(upcoming_only=True):
+    """One entry per event. When upcoming_only, past events are dropped and
+    repeating events show their next occurrence."""
+    events = _all_events()
+    if not upcoming_only:
+        return events
+    today = date.today()
+    horizon = today + timedelta(days=3660)
+    out = []
+    for ev in events:
+        nxt = next(occurrences(ev, today, horizon), None)
+        if nxt:
+            out.append(nxt)
+    out.sort(key=lambda e: e["starts_at"])
+    return out
+
+
+# ---------------------------------------------------------------- lists
 
 def list_lists():
     with get_conn() as conn:
         return [dict(r) for r in conn.execute("SELECT * FROM lists ORDER BY id")]
+
+
+def create_list(name):
+    with get_conn() as conn:
+        cur = conn.execute("INSERT INTO lists (name) VALUES (?)", (name,))
+        conn.commit()
+        return cur.lastrowid
+
+
+# ---------------------------------------------------------------- items
+
+ITEM_FIELDS = ("list_id", "text", "done", "assigned_to")
 
 
 def add_item(list_id, text, created_by, assigned_to=None):
@@ -54,6 +190,13 @@ def add_item(list_id, text, created_by, assigned_to=None):
         )
         conn.commit()
         return cur.lastrowid
+
+
+def get_item(item_id):
+    """The raw item row (no joined names), or None."""
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
+        return dict(row) if row else None
 
 
 def list_items(list_id=None, include_done=False):
@@ -75,12 +218,100 @@ def list_items(list_id=None, include_done=False):
 
 
 def complete_item(item_id, done=True):
+    update_item(item_id, done=1 if done else 0)
+
+
+def update_item(item_id, **changes):
+    fields = {k: v for k, v in changes.items() if k in ITEM_FIELDS}
+    if not fields:
+        return
     with get_conn() as conn:
-        conn.execute("UPDATE items SET done = ? WHERE id = ?", (1 if done else 0, item_id))
+        sets = ", ".join(f"{k} = ?" for k in fields)
+        conn.execute(f"UPDATE items SET {sets} WHERE id = ?", (*fields.values(), item_id))
         conn.commit()
 
 
 def delete_item(item_id):
     with get_conn() as conn:
-        conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
+        cur = conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
         conn.commit()
+        return cur.rowcount > 0
+
+
+def clear_done(list_id):
+    """Deletes every checked-off item on a list; returns the removed rows."""
+    with get_conn() as conn:
+        rows = [dict(r) for r in conn.execute(
+            "SELECT * FROM items WHERE list_id = ? AND done = 1", (list_id,))]
+        conn.execute("DELETE FROM items WHERE list_id = ? AND done = 1", (list_id,))
+        conn.commit()
+        return rows
+
+
+# ---------------------------------------------------------------- chat history
+
+def get_chat(profile):
+    with get_conn() as conn:
+        row = conn.execute("SELECT history FROM chats WHERE profile = ?", (profile,)).fetchone()
+        return json.loads(row["history"]) if row else []
+
+
+def save_chat(profile, history):
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO chats (profile, history, updated_at) VALUES (?, ?, datetime('now')) "
+            "ON CONFLICT(profile) DO UPDATE SET history = excluded.history, updated_at = excluded.updated_at",
+            (profile, json.dumps(history, default=str)),
+        )
+        conn.commit()
+
+
+def clear_chat(profile):
+    with get_conn() as conn:
+        conn.execute("DELETE FROM chats WHERE profile = ?", (profile,))
+        conn.commit()
+
+
+# ---------------------------------------------------------------- undo journal
+
+_UNDO_TABLES = ("events", "items", "lists")
+
+
+def log_action(profile, summary, created=(), before=()):
+    """Records an agent change. created: [(table, id)] rows it added.
+    before: [(table, row_dict)] rows as they were before it changed/deleted them."""
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO agent_actions (profile, summary, created, before) VALUES (?, ?, ?, ?)",
+            (profile, summary, json.dumps(list(created)), json.dumps(list(before), default=str)),
+        )
+        conn.commit()
+
+
+def undo_last(profile):
+    """Reverts this profile's most recent not-yet-undone agent change.
+    Returns its summary, or None if there's nothing to undo."""
+    with get_conn() as conn:
+        action = conn.execute(
+            "SELECT * FROM agent_actions WHERE profile = ? AND undone = 0 ORDER BY id DESC LIMIT 1",
+            (profile,),
+        ).fetchone()
+        if action is None:
+            return None
+        for table, row_id in reversed(json.loads(action["created"])):
+            if table not in _UNDO_TABLES:
+                continue
+            if table == "lists":
+                conn.execute("DELETE FROM items WHERE list_id = ?", (row_id,))
+            conn.execute(f"DELETE FROM {table} WHERE id = ?", (row_id,))
+        for table, row in json.loads(action["before"]):
+            if table not in _UNDO_TABLES:
+                continue
+            cols = list(row.keys())
+            conn.execute(
+                f"INSERT OR REPLACE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                [row[c] for c in cols],
+            )
+        conn.execute("UPDATE agent_actions SET undone = 1 WHERE id = ?", (action["id"],))
+        conn.commit()
+        return action["summary"]

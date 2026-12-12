@@ -4,12 +4,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Query, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from . import agent, tools
+from . import agent, ics, tools
 from .db import init_db
 
 BASE_DIR = Path(__file__).parent.parent
@@ -17,6 +17,70 @@ BASE_DIR = Path(__file__).parent.parent
 app = FastAPI(title="Home CRM")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+
+
+def _fmt_time(dt):
+    return dt.strftime("%-I:%M %p").replace(":00 ", " ")
+
+
+def when(e):
+    """Human-readable time for an event (or one occurrence of it)."""
+    s = datetime.fromisoformat(e["starts_at"])
+    end = datetime.fromisoformat(e["ends_at"]) if e.get("ends_at") else None
+    if e.get("all_day"):
+        text = s.strftime("%a %b %-d")
+        if end and end.date() > s.date():
+            text += " – " + end.strftime("%a %b %-d")
+        return text + " (all day)"
+    text = s.strftime("%a %b %-d, ") + _fmt_time(s)
+    if end and end > s:
+        text += " – " + (_fmt_time(end) if end.date() == s.date() else end.strftime("%a %b %-d, ") + _fmt_time(end))
+    return text
+
+
+REPEAT_LABELS = {"daily": "every day", "weekly": "every week", "monthly": "every month", "yearly": "every year"}
+
+
+def repeats(e):
+    label = REPEAT_LABELS.get(e.get("recurrence"))
+    if not label:
+        return ""
+    if e.get("recur_until"):
+        label += " until " + date_cls.fromisoformat(e["recur_until"][:10]).strftime("%b %-d, %Y")
+    return label
+
+
+templates.env.filters["when"] = when
+templates.env.filters["repeats"] = repeats
+templates.env.filters["clock"] = lambda iso: _fmt_time(datetime.fromisoformat(iso))
+
+
+def _safe_back(back):
+    """Only redirect to paths on this site."""
+    return back if back and back.startswith("/") and not back.startswith("//") else "/"
+
+
+def _event_form_values(title, starts_at, ends_at, all_day, location, notes, assigned_to, recurrence, recur_until):
+    """Normalizes the add/edit event form into column values."""
+    all_day = bool(all_day)
+    start = datetime.fromisoformat(starts_at)
+    end = datetime.fromisoformat(ends_at) if ends_at else None
+    if all_day:
+        start = start.replace(hour=0, minute=0)
+        end = end.replace(hour=0, minute=0) if end else None
+    if end and end < start:
+        end = None
+    return {
+        "title": title.strip(),
+        "starts_at": start.isoformat(timespec="minutes"),
+        "ends_at": end.isoformat(timespec="minutes") if end else None,
+        "all_day": 1 if all_day else 0,
+        "location": location.strip() or None,
+        "notes": notes.strip() or None,
+        "assigned_to": int(assigned_to) if assigned_to else None,
+        "recurrence": recurrence if recurrence in tools.RECURRENCES else None,
+        "recur_until": (recur_until or None) if recurrence in tools.RECURRENCES else None,
+    }
 
 
 @app.on_event("startup")
@@ -47,22 +111,58 @@ def add_event(
     assigned_to: str = Form(""),
     location: str = Form(""),
     notes: str = Form(""),
+    ends_at: str = Form(""),
+    all_day: str = Form(""),
+    recurrence: str = Form(""),
+    recur_until: str = Form(""),
 ):
-    tools.add_event(
-        title=title,
-        starts_at=starts_at,
-        created_by=created_by,
-        assigned_to=int(assigned_to) if assigned_to else None,
-        location=location or None,
-        notes=notes or None,
-    )
+    values = _event_form_values(title, starts_at, ends_at, all_day, location, notes,
+                                assigned_to, recurrence, recur_until)
+    tools.add_event(created_by=created_by, **values)
     return RedirectResponse("/", status_code=303)
+
+
+@app.get("/events/{event_id}/edit")
+def edit_event_page(request: Request, event_id: int, back: str = Query("/")):
+    event = tools.get_event_full(event_id)
+    if event is None:
+        return RedirectResponse(_safe_back(back), status_code=303)
+    return templates.TemplateResponse(
+        "event_edit.html",
+        {
+            "request": request,
+            "active_tab": "calendar",
+            "e": event,
+            "people": tools.list_people(),
+            "back": _safe_back(back),
+        },
+    )
+
+
+@app.post("/events/{event_id}/edit")
+def edit_event(
+    event_id: int,
+    title: str = Form(...),
+    starts_at: str = Form(...),
+    assigned_to: str = Form(""),
+    location: str = Form(""),
+    notes: str = Form(""),
+    ends_at: str = Form(""),
+    all_day: str = Form(""),
+    recurrence: str = Form(""),
+    recur_until: str = Form(""),
+    back: str = Form("/"),
+):
+    values = _event_form_values(title, starts_at, ends_at, all_day, location, notes,
+                                assigned_to, recurrence, recur_until)
+    tools.update_event(event_id, **values)
+    return RedirectResponse(_safe_back(back), status_code=303)
 
 
 @app.post("/events/{event_id}/delete")
-def delete_event(event_id: int):
+def delete_event(event_id: int, back: str = Form("/")):
     tools.delete_event(event_id)
-    return RedirectResponse("/", status_code=303)
+    return RedirectResponse(_safe_back(back), status_code=303)
 
 
 @app.post("/items/add")
@@ -93,13 +193,20 @@ def delete_item(item_id: int):
     return RedirectResponse("/", status_code=303)
 
 
-def _events_by_day():
+def _events_by_day(start, end):
+    """{date: [occurrences]} for start..end, with repeats expanded and
+    multi-day events listed on every day they cover."""
     events_by_day = {}
-    for e in tools.list_events(upcoming_only=False):
-        day = datetime.fromisoformat(e["starts_at"]).date()
-        events_by_day.setdefault(day, []).append(e)
+    for e in tools.events_between(start, end):
+        first = datetime.fromisoformat(e["starts_at"]).date()
+        last = datetime.fromisoformat(e["ends_at"]).date() if e.get("ends_at") else first
+        d = max(first, start)
+        while d <= min(last, end):
+            events_by_day.setdefault(d, []).append({**e, "continues": d != first})
+            d += timedelta(days=1)
     for day in events_by_day:
-        events_by_day[day].sort(key=lambda e: e["starts_at"])
+        # all-day first, then by time
+        events_by_day[day].sort(key=lambda e: (not e.get("all_day"), not e["continues"], e["starts_at"]))
     return events_by_day
 
 
@@ -109,11 +216,12 @@ def calendar_view(request: Request, year: int = None, month: int = None):
     year = year or today.year
     month = month or today.month
 
-    events_by_day = _events_by_day()
-
     cal = calendar_mod.Calendar(firstweekday=6)  # weeks start Sunday
+    month_weeks = cal.monthdatescalendar(year, month)
+    events_by_day = _events_by_day(month_weeks[0][0], month_weeks[-1][-1])
+
     weeks = []
-    for week in cal.monthdatescalendar(year, month):
+    for week in month_weeks:
         weeks.append([
             {
                 "date": d,
@@ -146,10 +254,42 @@ def calendar_view(request: Request, year: int = None, month: int = None):
     )
 
 
+@app.get("/calendar.ics")
+def calendar_feed(person: str = Query(None)):
+    """Subscribable calendar feed. ?person=Cam limits it to events for
+    (or created by, when unassigned) that person."""
+    events = tools.list_events(upcoming_only=False)
+    name = "Home CRM"
+    if person:
+        events = [e for e in events
+                  if (e.get("assigned_to_name") or e.get("created_by_name") or "").lower() == person.lower()]
+        name += f" – {person}"
+    return Response(
+        ics.build_calendar(events, name=name),
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'inline; filename="home-crm.ics"', "Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/calendar/subscribe")
+def calendar_subscribe(request: Request):
+    host = request.headers.get("host", "localhost:8000")
+    return templates.TemplateResponse(
+        "subscribe.html",
+        {
+            "request": request,
+            "active_tab": "calendar",
+            "host": host,
+            "people": [p["name"] for p in tools.list_people()],
+            "on_tailscale": host.startswith("100."),
+        },
+    )
+
+
 @app.get("/calendar/day")
 def calendar_day(request: Request, date: str = Query(None)):
     day = date_cls.fromisoformat(date) if date else date_cls.today()
-    events = _events_by_day().get(day, [])
+    events = _events_by_day(day, day).get(day, [])
 
     return templates.TemplateResponse(
         "day.html",
@@ -157,6 +297,7 @@ def calendar_day(request: Request, date: str = Query(None)):
             "request": request,
             "active_tab": "calendar",
             "day": day,
+            "day_iso": day.isoformat(),
             "events": events,
             "prev_date": (day - timedelta(days=1)).isoformat(),
             "next_date": (day + timedelta(days=1)).isoformat(),
@@ -176,10 +317,52 @@ def agent_page(request: Request):
 class ChatRequest(BaseModel):
     profile: str
     message: str
-    history: list = []
+
+
+# How much past conversation the model sees each turn. More = better memory
+# but slower replies on the Mac mini; the full chat is still saved and shown.
+MODEL_CONTEXT_MESSAGES = 20
+# Cap on what's stored per profile, so the chats table can't grow forever.
+STORED_MESSAGES = 400
+
+
+def _recent_turns(history, limit):
+    """Last `limit` messages, trimmed to start on a user message so a
+    tool result is never separated from the tool call that produced it."""
+    recent = history[-limit:]
+    while recent and recent[0].get("role") != "user":
+        recent = recent[1:]
+    return recent
+
+
+def _visible(history):
+    """Just the bubbles a person sees: their messages and the agent's replies."""
+    return [
+        {"role": m["role"], "content": m["content"]}
+        for m in history
+        if m.get("role") in ("user", "assistant") and (m.get("content") or "").strip()
+    ]
+
+
+@app.get("/chat/history")
+def chat_history(profile: str):
+    if profile not in agent.PROFILES:
+        return {"messages": []}
+    return {"messages": _visible(tools.get_chat(profile))}
+
+
+@app.post("/chat/clear")
+def chat_clear(profile: str = Form(...)):
+    tools.clear_chat(profile)
+    return {"ok": True}
 
 
 @app.post("/chat")
 def chat(req: ChatRequest):
-    reply, history, usage = agent.run_agent_turn(req.profile, req.message, req.history)
-    return {"reply": reply, "history": history, "usage": usage}
+    saved = tools.get_chat(req.profile)
+    context = _recent_turns(saved, MODEL_CONTEXT_MESSAGES)
+    reply, new_context, usage = agent.run_agent_turn(req.profile, req.message, context)
+    # new_context = context + this turn; append only this turn to the full log
+    this_turn = new_context[len(context):]
+    tools.save_chat(req.profile, _recent_turns(saved + this_turn, STORED_MESSAGES))
+    return {"reply": reply, "usage": usage}

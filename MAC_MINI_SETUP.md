@@ -25,9 +25,12 @@ existing events/list items).
    which brew || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
    ```
 
-2. **Clone the repo**:
+2. **Clone the repo** into your home folder, **not** Desktop, Documents
+   or Downloads — macOS privacy protection blocks launchd services from
+   reading those folders, and the server will crash on start with
+   `PermissionError ... pyvenv.cfg`:
    ```bash
-   cd ~/Desktop
+   cd ~
    git clone https://github.com/cameronevanmiller/home-crm.git
    cd home-crm
    ```
@@ -70,6 +73,17 @@ existing events/list items).
    curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/
    ```
    Expect a PID in the first command and `200` from the second.
+
+   Note: the eval runs against a throwaway database, so it's safe to
+   run any time without touching the family's real data.
+
+6b. **Nightly backups** of `data/home.db` (3:00am, last 14 days kept in
+   `backups/`):
+   ```bash
+   bash deploy/install_backup.sh
+   launchctl start com.homecrm.backup && cat logs/backup.log
+   ```
+   Restore steps are at the top of `deploy/backup.py`.
 
 7. **Get the LAN IP for home Wi-Fi access**:
    ```bash

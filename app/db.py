@@ -19,7 +19,10 @@ CREATE TABLE IF NOT EXISTS events (
     location TEXT,
     notes TEXT,
     created_by INTEGER NOT NULL REFERENCES people(id),
-    assigned_to INTEGER REFERENCES people(id)
+    assigned_to INTEGER REFERENCES people(id),
+    all_day INTEGER NOT NULL DEFAULT 0,
+    recurrence TEXT,   -- NULL, 'daily', 'weekly', 'monthly' or 'yearly'
+    recur_until TEXT   -- last date a repeating event happens (YYYY-MM-DD), or NULL
 );
 
 CREATE TABLE IF NOT EXISTS lists (
@@ -36,7 +39,34 @@ CREATE TABLE IF NOT EXISTS items (
     created_by INTEGER NOT NULL REFERENCES people(id),
     assigned_to INTEGER REFERENCES people(id)
 );
+
+-- one saved conversation per agent profile, as the raw model message list (JSON)
+CREATE TABLE IF NOT EXISTS chats (
+    profile TEXT PRIMARY KEY,
+    history TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT
+);
+
+-- what the agent changed, so "undo that" can put it back
+CREATE TABLE IF NOT EXISTS agent_actions (
+    id INTEGER PRIMARY KEY,
+    profile TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT '[]',  -- JSON [[table, id], ...] rows the action added
+    before TEXT NOT NULL DEFAULT '[]',   -- JSON [[table, row], ...] rows as they were before
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    undone INTEGER NOT NULL DEFAULT 0
+);
 """
+
+# Columns added after the first release; init_db adds them to older databases.
+MIGRATIONS = {
+    "events": {
+        "all_day": "INTEGER NOT NULL DEFAULT 0",
+        "recurrence": "TEXT",
+        "recur_until": "TEXT",
+    },
+}
 
 SEED = """
 INSERT OR IGNORE INTO people (id, name, color) VALUES (1, 'Cam', '#3b82f6');
@@ -50,6 +80,11 @@ def init_db():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with get_conn() as conn:
         conn.executescript(SCHEMA)
+        for table, columns in MIGRATIONS.items():
+            existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+            for name, decl in columns.items():
+                if name not in existing:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
         conn.executescript(SEED)
         conn.commit()
 

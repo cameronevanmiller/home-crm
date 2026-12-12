@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add to your phone's calendar</title>
+  <link rel="stylesheet" href="/static/style.css">
+  {% include "_pwa_meta.html" %}
+  <style>
+    .big { display: block; text-align: center; padding: 0.9rem; border-radius: 10px; background: #3b82f6;
+           color: white; text-decoration: none; font-weight: 600; margin: 0.5rem 0; }
+    .big.alt { background: white; color: #3b82f6; border: 2px solid #3b82f6; }
+    code { background: #f0f0f0; padding: 0.15rem 0.35rem; border-radius: 5px; word-break: break-all; }
+    .warn { background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px; padding: 0.75rem; margin: 1rem 0; }
+    ol li { display: list-item; }
+    ol { padding-left: 1.2rem; list-style: decimal; }
+    a.back { font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  {% include "_nav.html" %}
+  <a class="back" href="/calendar">&larr; back to calendar</a>
+  <h1>Add to your phone's calendar</h1>
+  <p>Shows Home CRM events in your iPhone's Calendar app, next to your other calendars.
+     It's read-only: make changes here in Home CRM and they show up on your phone within about 15 minutes.</p>
+
+  {% if not on_tailscale %}
+  <div class="warn">
+    You opened this page using the home Wi-Fi address. Subscribe using the Tailscale address
+    (<code>100.102.192.16:8000</code>) instead, so the calendar keeps updating when you're away from home.
+  </div>
+  {% endif %}
+
+  <a class="big" href="webcal://{{ host }}/calendar.ics">Subscribe: whole family</a>
+  {% for p in people %}
+    <a class="big alt" href="webcal://{{ host }}/calendar.ics?person={{ p | urlencode }}">Subscribe: just {{ p }}</a>
+  {% endfor %}
+
+  <h2>If tapping doesn't work</h2>
+  <ol>
+    <li>Open <b>Settings</b> &rarr; <b>Apps</b> &rarr; <b>Calendar</b> &rarr; <b>Calendar Accounts</b> &rarr; <b>Add Account</b> &rarr; <b>Other</b> &rarr; <b>Add Subscribed Calendar</b>.</li>
+    <li>Server: <code>http://{{ host }}/calendar.ics</code></li>
+    <li>Tap Next, then Save.</li>
+  </ol>
+  <p class="tag" style="margin-left:0">Your phone needs Tailscale turned on for the calendar to refresh when you're away from home.</p>
+</body>
+</html>

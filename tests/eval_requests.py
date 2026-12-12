@@ -1,4 +1,4 @@
-"""Stage 3 done-criteria: run 20 real-ish requests through the agent
+"""Stage 3 done-criteria: run 34 real-ish requests through the agent
 and score how many it gets right. Run with:
 
     .venv/bin/python -m tests.eval_requests
@@ -37,6 +37,24 @@ CASES = [
     ("Cam", "We're low on coffee", "add_item", "coffee"),
     ("Lorna", "What's assigned to me right now?", None, None),
     ("Cam", "Cross 'pick up dry cleaning' off my list", "complete_item", "dry cleaning"),
+    # edit / delete -- these act on events created by the cases above
+    ("Lorna", "Move my haircut to 11am instead", "update_event", "11:00"),
+    ("Cam", "Lorna's dentist got moved to Friday at 2pm", "update_event", "14:00"),
+    ("Lorna", "Swim lessons are at the Y, can you add that to the event?", "update_event", "location"),
+    ("Cam", "Cancel the swim lessons", "delete_event", None),
+    ("Lorna", "Delete trash day from the calendar", "delete_event", None),
+    # list editing
+    ("Cam", "Take paper towels off the grocery list", "delete_item", "paper towel"),
+    ("Lorna", "Actually uncheck eggs, we still need them", "update_item", "egg"),
+    ("Cam", "Change coffee to decaf coffee on the grocery list", "update_item", "decaf"),
+    ("Lorna", "Clear the finished stuff off the to-do list", "clear_completed", None),
+    ("Cam", "Start a Costco list", "create_list", "costco"),
+    ("Cam", "Add a big pack of batteries to the Costco list", "add_item", "costco"),
+    # repeating + all-day
+    ("Lorna", "Trash goes out every Tuesday at 7am, put that on the calendar", "add_event", "weekly"),
+    ("Cam", "We're on vacation December 20th through the 27th", "add_event", "12-27"),
+    # undo
+    ("Cam", "Undo that", "undo_last_action", None),
 ]
 
 
@@ -73,12 +91,14 @@ def score_case(profile, message, expected_tool, keyword):
 
 
 def main():
-    # fresh database for a clean, repeatable run
-    from app.db import DB_PATH, init_db
+    # fresh throwaway database for a clean, repeatable run -- never
+    # touches the real data/home.db the running app uses
+    import tempfile
 
-    if DB_PATH.exists():
-        DB_PATH.unlink()
-    init_db()
+    from app import db
+
+    db.DB_PATH = Path(tempfile.mkdtemp()) / "eval.db"
+    db.init_db()
 
     results = []
     for profile, message, expected_tool, keyword in CASES:

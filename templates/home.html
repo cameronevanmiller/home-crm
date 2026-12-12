@@ -16,13 +16,14 @@
     <ul class="events">
       {% for e in events %}
         <li>
-          <strong>{{ e.title }}</strong>
-          &mdash; {{ e.starts_at }}
-          {% if e.location %}@ {{ e.location }}{% endif %}
+          <span>
+            <strong>{{ e.title }}</strong>
+            &mdash; {{ e | when }}
+            {% if e.location %}@ {{ e.location }}{% endif %}
+            {% if e.recurrence %}<span class="tag repeat">&#8635; {{ e | repeats }}</span>{% endif %}
+          </span>
           <span class="tag">by {{ e.created_by_name }}{% if e.assigned_to_name %} &rarr; {{ e.assigned_to_name }}{% endif %}</span>
-          <form method="post" action="/events/{{ e.id }}/delete" style="display:inline">
-            <button type="submit">x</button>
-          </form>
+          <a class="edit-link" href="/events/{{ e.id }}/edit?back=/">Edit</a>
         </li>
       {% else %}
         <li>No upcoming events.</li>
@@ -31,7 +32,16 @@
 
     <form method="post" action="/events/add" class="add-form">
       <input name="title" placeholder="Event title" required>
-      <input name="starts_at" type="datetime-local" required>
+      <label class="inline">Starts <input name="starts_at" type="datetime-local" required></label>
+      <label class="inline">Ends <input name="ends_at" type="datetime-local"></label>
+      <label class="inline"><input type="checkbox" name="all_day" value="1"> All day</label>
+      <select name="recurrence">
+        <option value="">Doesn't repeat</option>
+        <option value="daily">Every day</option>
+        <option value="weekly">Every week</option>
+        <option value="monthly">Every month</option>
+        <option value="yearly">Every year</option>
+      </select>
       <input name="location" placeholder="Location (optional)">
       <select name="created_by" required>
         {% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}

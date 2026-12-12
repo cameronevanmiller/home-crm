@@ -13,6 +13,9 @@ li { padding: 0.4rem 0; display: flex; align-items: center; gap: 0.5rem; }
 .add-form { display: flex; gap: 0.4rem; margin-top: 0.75rem; flex-wrap: wrap; }
 .add-form input, .add-form select { padding: 0.4rem; }
 button { cursor: pointer; }
+.add-form label.inline { display: flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; color: #555; }
+.tag.repeat { margin-left: 0.3rem; }
+a.edit-link { font-size: 0.85rem; color: #3b82f6; text-decoration: none; padding: 0.2rem 0.4rem; }
 
 .toplevel-nav {
   display: flex;

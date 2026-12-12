@@ -16,7 +16,9 @@
     }
     .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
     .time { font-variant-numeric: tabular-nums; color: #666; width: 5.5rem; flex: none; }
-    .title { font-weight: 600; }
+    .title { font-weight: 600; color: inherit; text-decoration: none; display: block; }
+    .body { flex: 1; min-width: 0; }
+    a.edit { font-size: 0.85rem; color: #3b82f6; text-decoration: none; padding: 0.2rem 0.4rem; }
     .loc { color: #888; font-size: 0.85rem; }
     a.back { font-size: 0.85rem; }
   </style>
@@ -36,14 +38,21 @@
       {% set color = e.assigned_to_color or e.created_by_color %}
       <li>
         <span class="dot" style="background: {{ color }}"></span>
-        <span class="time">{{ e.starts_at.split('T')[1] }}</span>
-        <span>
-          <div class="title">{{ e.title }}</div>
+        <span class="time">
+          {%- if e.all_day %}All day
+          {%- elif e.continues %}cont.
+          {%- else %}{{ e.starts_at | clock }}{% endif -%}
+        </span>
+        <span class="body">
+          <a class="title" href="/events/{{ e.id }}/edit?back=/calendar/day?date={{ day_iso }}">{{ e.title }}</a>
           {% if e.location %}<div class="loc">{{ e.location }}</div>{% endif %}
+          {% if e.recurrence %}<div class="loc">&#8635; {{ e | repeats }}</div>{% endif %}
+          {% if e.ends_at and not e.all_day %}<div class="loc">{{ e | when }}</div>{% endif %}
           <div class="loc">
             by {{ e.created_by_name }}{% if e.assigned_to_name %} &rarr; {{ e.assigned_to_name }}{% endif %}
           </div>
         </span>
+        <a class="edit" href="/events/{{ e.id }}/edit?back=/calendar/day?date={{ day_iso }}">Edit</a>
       </li>
     {% else %}
       <li>Nothing scheduled.</li>
