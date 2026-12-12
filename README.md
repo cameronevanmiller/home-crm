@@ -79,20 +79,42 @@ into the same Tailscale account can reach it.
 
 ## Moving to the Mac mini
 
-This whole folder is self-contained and has no hardcoded paths, so
-"downloading it to the Mac mini" is just:
+The code is now on GitHub at
+[cameronevanmiller/home-crm](https://github.com/cameronevanmiller/home-crm),
+so moving to the Mac mini is:
 
-1. Copy the folder over (e.g. `git clone`/`rsync`/AirDrop) — everything
-   needed is in this repo except the `.venv/` and `data/` directories,
-   which are gitignored and regenerate on first run.
-2. Install [Ollama](https://ollama.com) on the Mac mini, then
-   `ollama pull qwen3.5:9b` (re-run the Stage 1 speed/tool-calling
-   checks there — an M4 mini with 16 GB will be slower than this
-   machine, so confirm it's still fast enough before relying on it).
-3. On the Mac mini: `python3 -m venv .venv && .venv/bin/pip install -r
-   requirements.txt`, then run the same uvicorn command.
-4. For "always on," either `brew services start ollama` + a `launchd`
-   plist for uvicorn, or wrap both in Docker later — not needed yet.
+```bash
+git clone git@github.com:cameronevanmiller/home-crm.git
+cd home-crm
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+brew install ollama
+brew services start ollama
+ollama pull qwen3.5:9b   # re-check Stage 1's speed/tool-calling numbers here --
+                         # an M4 mini with 16 GB will be slower than the laptop
+bash deploy/install_launchd.sh
+```
+
+That last step is what makes it **always on**: `deploy/install_launchd.sh`
+installs a `launchd` LaunchAgent (`com.homecrm.server`) that starts the
+app at login and restarts it automatically if it ever crashes — tested
+here by hard-killing the server process and watching it come back
+within a few seconds. Combined with `brew services start ollama`
+(which already installs its own LaunchAgent), both halves of the app
+now survive reboots and don't depend on a terminal window staying
+open.
+
+Useful commands on whichever machine is running it:
+
+```bash
+launchctl list | grep homecrm                                    # check it's running
+tail -f logs/server.log                                          # watch logs
+launchctl unload ~/Library/LaunchAgents/com.homecrm.server.plist  # stop it
+launchctl load -w ~/Library/LaunchAgents/com.homecrm.server.plist # start it again
+```
+
+On this MacBook Pro (the prototyping machine), the launchd service has
+been removed again — it's not meant to be the always-on host.
 
 ## Status
 
@@ -100,6 +122,8 @@ This whole folder is self-contained and has no hardcoded paths, so
 - [x] Stage 2 — shared database + hand-entry app working
 - [x] Stage 3 — agent wired up (`app/agent.py`), Cam/Lorna profiles,
       20/20 on `tests/eval_requests.py` (see `tests/results.json`)
-- [ ] Stage 4 — confirm Mac mini as the always-on host
+- [x] Stage 4 — launchd service + `brew services` written and tested
+      (crash-restart verified); ready to run on the Mac mini, not yet
+      moved there
 - [ ] Stage 5 — fridge tablet
 - [ ] Stage 6 — polish (ics feed, notifications, voice)
