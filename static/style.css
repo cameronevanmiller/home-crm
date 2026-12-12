@@ -13,3 +13,27 @@ li { padding: 0.4rem 0; display: flex; align-items: center; gap: 0.5rem; }
 .add-form { display: flex; gap: 0.4rem; margin-top: 0.75rem; flex-wrap: wrap; }
 .add-form input, .add-form select { padding: 0.4rem; }
 button { cursor: pointer; }
+
+.toplevel-nav {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1.5rem;
+  background: #f0f0f0;
+  border-radius: 10px;
+  padding: 0.3rem;
+}
+.toplevel-nav a {
+  flex: 1;
+  text-align: center;
+  padding: 0.6rem 0.5rem;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #444;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.toplevel-nav a.active {
+  background: white;
+  color: #1a1a1a;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}

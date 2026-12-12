@@ -30,6 +30,7 @@ def home(request: Request):
         "home.html",
         {
             "request": request,
+            "active_tab": "home",
             "people": tools.list_people(),
             "events": tools.list_events(),
             "lists": tools.list_lists(),
@@ -133,6 +134,7 @@ def calendar_view(request: Request, year: int = None, month: int = None):
         "calendar.html",
         {
             "request": request,
+            "active_tab": "calendar",
             "weeks": weeks,
             "month_name": calendar_mod.month_name[month],
             "year": year,
@@ -153,6 +155,7 @@ def calendar_day(request: Request, date: str = Query(None)):
         "day.html",
         {
             "request": request,
+            "active_tab": "calendar",
             "day": day,
             "events": events,
             "prev_date": (day - timedelta(days=1)).isoformat(),
@@ -166,7 +169,7 @@ def calendar_day(request: Request, date: str = Query(None)):
 def agent_page(request: Request):
     return templates.TemplateResponse(
         "chat.html",
-        {"request": request, "profiles": list(agent.PROFILES.keys())},
+        {"request": request, "active_tab": "agent", "profiles": list(agent.PROFILES.keys())},
     )
 
 
