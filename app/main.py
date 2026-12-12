@@ -1,3 +1,5 @@
+import calendar as calendar_mod
+from datetime import date, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
@@ -87,6 +89,52 @@ def toggle_item(item_id: int, done: int = Form(...)):
 def delete_item(item_id: int):
     tools.delete_item(item_id)
     return RedirectResponse("/", status_code=303)
+
+
+@app.get("/calendar")
+def calendar_view(request: Request, year: int = None, month: int = None):
+    today = date.today()
+    year = year or today.year
+    month = month or today.month
+
+    events_by_day = {}
+    for e in tools.list_events(upcoming_only=False):
+        day = datetime.fromisoformat(e["starts_at"]).date()
+        events_by_day.setdefault(day, []).append(e)
+    for day in events_by_day:
+        events_by_day[day].sort(key=lambda e: e["starts_at"])
+
+    cal = calendar_mod.Calendar(firstweekday=6)  # weeks start Sunday
+    weeks = []
+    for week in cal.monthdatescalendar(year, month):
+        weeks.append([
+            {
+                "date": d,
+                "in_month": d.month == month,
+                "is_today": d == today,
+                "events": events_by_day.get(d, []),
+            }
+            for d in week
+        ])
+
+    prev_month = (month - 1) or 12
+    prev_year = year - 1 if month == 1 else year
+    next_month = (month % 12) + 1
+    next_year = year + 1 if month == 12 else year
+
+    return templates.TemplateResponse(
+        "calendar.html",
+        {
+            "request": request,
+            "weeks": weeks,
+            "month_name": calendar_mod.month_name[month],
+            "year": year,
+            "prev_year": prev_year,
+            "prev_month": prev_month,
+            "next_year": next_year,
+            "next_month": next_month,
+        },
+    )
 
 
 @app.get("/agent")

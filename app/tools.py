@@ -24,7 +24,8 @@ def add_event(title, starts_at, created_by, ends_at=None, location=None, notes=N
 
 def list_events(upcoming_only=True):
     with get_conn() as conn:
-        q = "SELECT events.*, p1.name AS created_by_name, p2.name AS assigned_to_name " \
+        q = "SELECT events.*, p1.name AS created_by_name, p2.name AS assigned_to_name, " \
+            "p1.color AS created_by_color, p2.color AS assigned_to_color " \
             "FROM events " \
             "JOIN people p1 ON p1.id = events.created_by " \
             "LEFT JOIN people p2 ON p2.id = events.assigned_to "
