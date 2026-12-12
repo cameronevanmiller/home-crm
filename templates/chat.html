@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask the household</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .toggle { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .toggle button {
+      flex: 1; padding: 1rem; font-size: 1.1rem; border: 2px solid #ddd;
+      border-radius: 10px; background: white;
+    }
+    .toggle button.active { border-color: #3b82f6; background: #eff6ff; font-weight: 600; }
+    #log { min-height: 300px; margin-bottom: 1rem; }
+    .msg { padding: 0.5rem 0.75rem; border-radius: 10px; margin-bottom: 0.5rem; max-width: 85%; }
+    .msg.user { background: #3b82f6; color: white; margin-left: auto; }
+    .msg.assistant { background: #f0f0f0; }
+    .msg.pending { opacity: 0.5; }
+    #composer { display: flex; gap: 0.5rem; }
+    #composer input { flex: 1; padding: 0.75rem; font-size: 1rem; }
+    #composer button { padding: 0.75rem 1.25rem; font-size: 1rem; }
+    a.back { font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <a class="back" href="/">&larr; back to lists &amp; calendar</a>
+  <h1>Ask the household</h1>
+
+  <div class="toggle" id="toggle">
+    {% for p in profiles %}
+      <button data-name="{{ p }}">{{ p }}</button>
+    {% endfor %}
+  </div>
+
+  <div id="log"></div>
+
+  <form id="composer">
+    <input id="message" placeholder="e.g. we're out of eggs" autocomplete="off" required>
+    <button type="submit">Send</button>
+  </form>
+
+<script>
+let profile = {{ profiles[0] | tojson }};
+let history = [];
+
+const toggle = document.getElementById('toggle');
+toggle.querySelectorAll('button').forEach(btn => {
+  if (btn.dataset.name === profile) btn.classList.add('active');
+  btn.addEventListener('click', () => {
+    profile = btn.dataset.name;
+    history = [];
+    document.getElementById('log').innerHTML = '';
+    toggle.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+  });
+});
+
+const log = document.getElementById('log');
+function addMsg(role, text, pending) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role + (pending ? ' pending' : '');
+  div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+document.getElementById('composer').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('message');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  addMsg('user', text);
+  const pendingDiv = addMsg('assistant', '...', true);
+
+  const res = await fetch('/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profile, message: text, history }),
+  });
+  const data = await res.json();
+  pendingDiv.classList.remove('pending');
+  pendingDiv.textContent = data.reply;
+  history = data.history;
+});
+</script>
+</body>
+</html>

@@ -19,11 +19,39 @@ full plan this implements.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/uvicorn app.main:app --reload --port 8000
+.venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Then open http://localhost:8000. The SQLite file lands in `data/home.db`
-(gitignored — it's local state, not code).
+Then open http://localhost:8000 on this machine. The SQLite file lands
+in `data/home.db` (gitignored — it's local state, not code).
+
+`--host 0.0.0.0` (instead of the default `127.0.0.1`) is what makes it
+reachable from your phone — see below.
+
+## Using it from your phone
+
+The Mac and your phone just need to be on the **same Wi-Fi**. The Mac
+runs the app and the model; the phone is only a browser pointed at it
+— nothing to install.
+
+1. Find the Mac's LAN IP: `ipconfig getifaddr en0` (this machine is
+   currently `192.168.1.98`, but it can change — Wi-Fi routers often
+   reassign it, so re-run that command if the page stops loading).
+2. Make sure uvicorn is running with `--host 0.0.0.0` (see above), and
+   that macOS's firewall isn't blocking it (System Settings > Network
+   > Firewall; it's currently off on this machine).
+3. On your phone, browse to `http://192.168.1.98:8000/` for the lists
+   and calendar, or `http://192.168.1.98:8000/agent` for the chat —
+   tap Cam or Lorna, then type things like "we're out of eggs."
+4. Bookmark it or add it to your phone's home screen ("Add to Home
+   Screen" in Safari / "Add to Home screen" in Chrome) so it behaves
+   like a small app icon instead of a browser tab.
+
+This only works while you're home on the same network and the Mac is
+awake with the server running — there's no internet exposure here,
+which is the point for a first prototype. Reaching it from outside the
+house (e.g. Lorna at the office) needs a VPN like Tailscale, which is
+a good Stage 6 "polish" item, not needed yet.
 
 ## Moving to the Mac mini
 
@@ -46,8 +74,8 @@ This whole folder is self-contained and has no hardcoded paths, so
 
 - [x] Stage 1 — local model installed and tested
 - [x] Stage 2 — shared database + hand-entry app working
-- [ ] Stage 3 — wire the model to `app/tools.py` as tool calls, add
-      Cam/Lorna profiles, score against 20 real requests
+- [x] Stage 3 — agent wired up (`app/agent.py`), Cam/Lorna profiles,
+      20/20 on `tests/eval_requests.py` (see `tests/results.json`)
 - [ ] Stage 4 — confirm Mac mini as the always-on host
 - [ ] Stage 5 — fridge tablet
 - [ ] Stage 6 — polish (ics feed, notifications, voice)

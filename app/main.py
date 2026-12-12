@@ -4,8 +4,9 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 
-from . import tools
+from . import agent, tools
 from .db import init_db
 
 BASE_DIR = Path(__file__).parent.parent
@@ -86,3 +87,23 @@ def toggle_item(item_id: int, done: int = Form(...)):
 def delete_item(item_id: int):
     tools.delete_item(item_id)
     return RedirectResponse("/", status_code=303)
+
+
+@app.get("/agent")
+def agent_page(request: Request):
+    return templates.TemplateResponse(
+        "chat.html",
+        {"request": request, "profiles": list(agent.PROFILES.keys())},
+    )
+
+
+class ChatRequest(BaseModel):
+    profile: str
+    message: str
+    history: list = []
+
+
+@app.post("/chat")
+def chat(req: ChatRequest):
+    reply, history, usage = agent.run_agent_turn(req.profile, req.message, req.history)
+    return {"reply": reply, "history": history, "usage": usage}
