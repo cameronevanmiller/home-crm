@@ -43,9 +43,27 @@ runs the app and the model; the phone is only a browser pointed at it
 3. On your phone, browse to `http://192.168.1.98:8000/` for the lists
    and calendar, or `http://192.168.1.98:8000/agent` for the chat —
    tap Cam or Lorna, then type things like "we're out of eggs."
-4. Bookmark it or add it to your phone's home screen ("Add to Home
-   Screen" in Safari / "Add to Home screen" in Chrome) so it behaves
-   like a small app icon instead of a browser tab.
+4. Add it to your home screen for quick, app-like access (see below).
+
+## Making it feel like an app on your iPhone
+
+The pages now carry a web app manifest and icon (`static/manifest.json`,
+`static/icon-*.png`, included via `templates/_pwa_meta.html`), so Safari
+can install it as a proper home-screen icon instead of just bookmarking
+a browser tab:
+
+1. Open the site in **Safari** on your iPhone (must be Safari, not
+   Chrome, for this to work on iOS) — either the home page or `/agent`,
+   whichever you want the icon to land on.
+2. Tap the **Share** button (square with an arrow, bottom of the screen).
+3. Scroll down and tap **"Add to Home Screen."**
+4. It'll show the blue house icon and the name "Home" — tap **Add**.
+
+That icon now opens full-screen with no Safari address bar or browser
+chrome, like a real app, and opens straight to whichever page you added
+it from. You can repeat this once for the main lists/calendar page and
+again for `/agent` if you want two separate icons — one for browsing,
+one for quick chat.
 
 This only works while you're home on the same network and the Mac is
 awake with the server running — there's no internet exposure here,

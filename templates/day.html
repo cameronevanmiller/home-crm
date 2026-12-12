@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ day.strftime('%A, %B %-d') }}</title>
   <link rel="stylesheet" href="/static/style.css">
+  {% include "_pwa_meta.html" %}
   <style>
     .day-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
     .day-header a.nav { text-decoration: none; font-size: 1.3rem; padding: 0 0.6rem; }
