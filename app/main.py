@@ -1,8 +1,9 @@
 import calendar as calendar_mod
-from datetime import date, datetime
+from datetime import date as date_cls
+from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Request
+from fastapi import FastAPI, Form, Query, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -91,18 +92,23 @@ def delete_item(item_id: int):
     return RedirectResponse("/", status_code=303)
 
 
-@app.get("/calendar")
-def calendar_view(request: Request, year: int = None, month: int = None):
-    today = date.today()
-    year = year or today.year
-    month = month or today.month
-
+def _events_by_day():
     events_by_day = {}
     for e in tools.list_events(upcoming_only=False):
         day = datetime.fromisoformat(e["starts_at"]).date()
         events_by_day.setdefault(day, []).append(e)
     for day in events_by_day:
         events_by_day[day].sort(key=lambda e: e["starts_at"])
+    return events_by_day
+
+
+@app.get("/calendar")
+def calendar_view(request: Request, year: int = None, month: int = None):
+    today = date_cls.today()
+    year = year or today.year
+    month = month or today.month
+
+    events_by_day = _events_by_day()
 
     cal = calendar_mod.Calendar(firstweekday=6)  # weeks start Sunday
     weeks = []
@@ -110,6 +116,7 @@ def calendar_view(request: Request, year: int = None, month: int = None):
         weeks.append([
             {
                 "date": d,
+                "date_iso": d.isoformat(),
                 "in_month": d.month == month,
                 "is_today": d == today,
                 "events": events_by_day.get(d, []),
@@ -133,6 +140,24 @@ def calendar_view(request: Request, year: int = None, month: int = None):
             "prev_month": prev_month,
             "next_year": next_year,
             "next_month": next_month,
+        },
+    )
+
+
+@app.get("/calendar/day")
+def calendar_day(request: Request, date: str = Query(None)):
+    day = date_cls.fromisoformat(date) if date else date_cls.today()
+    events = _events_by_day().get(day, [])
+
+    return templates.TemplateResponse(
+        "day.html",
+        {
+            "request": request,
+            "day": day,
+            "events": events,
+            "prev_date": (day - timedelta(days=1)).isoformat(),
+            "next_date": (day + timedelta(days=1)).isoformat(),
+            "month_date": day.isoformat(),
         },
     )
 

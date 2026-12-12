@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ day.strftime('%A, %B %-d') }}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .day-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+    .day-header a.nav { text-decoration: none; font-size: 1.3rem; padding: 0 0.6rem; }
+    ul.day-events { list-style: none; padding: 0; }
+    ul.day-events li {
+      display: flex; gap: 0.75rem; align-items: baseline;
+      padding: 0.6rem 0; border-bottom: 1px solid #eee;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+    .time { font-variant-numeric: tabular-nums; color: #666; width: 5.5rem; flex: none; }
+    .title { font-weight: 600; }
+    .loc { color: #888; font-size: 0.85rem; }
+    a.back { font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <a class="back" href="/calendar?year={{ day.year }}&month={{ day.month }}">&larr; back to month</a>
+
+  <div class="day-header">
+    <a class="nav" href="/calendar/day?date={{ prev_date }}">&larr;</a>
+    <h1>{{ day.strftime('%A, %B %-d') }}</h1>
+    <a class="nav" href="/calendar/day?date={{ next_date }}">&rarr;</a>
+  </div>
+
+  <ul class="day-events">
+    {% for e in events %}
+      {% set color = e.assigned_to_color or e.created_by_color %}
+      <li>
+        <span class="dot" style="background: {{ color }}"></span>
+        <span class="time">{{ e.starts_at.split('T')[1] }}</span>
+        <span>
+          <div class="title">{{ e.title }}</div>
+          {% if e.location %}<div class="loc">{{ e.location }}</div>{% endif %}
+          <div class="loc">
+            by {{ e.created_by_name }}{% if e.assigned_to_name %} &rarr; {{ e.assigned_to_name }}{% endif %}
+          </div>
+        </span>
+      </li>
+    {% else %}
+      <li>Nothing scheduled.</li>
+    {% endfor %}
+  </ul>
+</body>
+</html>
