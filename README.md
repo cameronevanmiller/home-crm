@@ -49,9 +49,33 @@ runs the app and the model; the phone is only a browser pointed at it
 
 This only works while you're home on the same network and the Mac is
 awake with the server running — there's no internet exposure here,
-which is the point for a first prototype. Reaching it from outside the
-house (e.g. Lorna at the office) needs a VPN like Tailscale, which is
-a good Stage 6 "polish" item, not needed yet.
+which is the point for a first prototype.
+
+## Using it away from home (grocery store, etc.)
+
+[Tailscale](https://tailscale.com) is installed and signed in on this
+Mac and on Cam's iPhone — it's a free VPN that puts both devices on
+one private network, so the phone can reach the Mac over cell data
+without any port forwarding or public exposure. Only devices logged
+into the same Tailscale account can reach it.
+
+- The Mac's Tailscale IP is `100.117.165.73` (stable — doesn't change
+  like the LAN IP does). Check it any time with:
+  `/Applications/Tailscale.app/Contents/MacOS/Tailscale ip -4`
+- From the grocery store, browse to `http://100.117.165.73:8000/` —
+  same page, same live SQLite data, no caching involved. This needs
+  the phone to have Tailscale running (it reconnects automatically in
+  the background) and the Mac to be awake with uvicorn running.
+- To add Lorna's phone: install Tailscale on her phone and sign into
+  the *same account* (or invite her as a separate user from the
+  Tailscale admin console at login.tailscale.com if you'd rather she
+  have her own login).
+- This gives live access, not a true offline cache — if the Mac is
+  asleep or has no internet, the page won't load. A "last known good"
+  cache for zero-signal situations would be a separate, bigger piece
+  of work (a service worker + a sync strategy for changes made while
+  offline) — not built, since Tailscale covers the normal case of
+  "I have cell signal but I'm not on home Wi-Fi."
 
 ## Moving to the Mac mini
 
