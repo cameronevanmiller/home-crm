@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <h1>Home</h1>
+
+  <section>
+    <h2>Upcoming events</h2>
+    <ul class="events">
+      {% for e in events %}
+        <li>
+          <strong>{{ e.title }}</strong>
+          &mdash; {{ e.starts_at }}
+          {% if e.location %}@ {{ e.location }}{% endif %}
+          <span class="tag">by {{ e.created_by_name }}{% if e.assigned_to_name %} &rarr; {{ e.assigned_to_name }}{% endif %}</span>
+          <form method="post" action="/events/{{ e.id }}/delete" style="display:inline">
+            <button type="submit">x</button>
+          </form>
+        </li>
+      {% else %}
+        <li>No upcoming events.</li>
+      {% endfor %}
+    </ul>
+
+    <form method="post" action="/events/add" class="add-form">
+      <input name="title" placeholder="Event title" required>
+      <input name="starts_at" type="datetime-local" required>
+      <input name="location" placeholder="Location (optional)">
+      <select name="created_by" required>
+        {% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+      <select name="assigned_to">
+        <option value="">(no assignee)</option>
+        {% for p in people %}<option value="{{ p.id }}">assign to {{ p.name }}</option>{% endfor %}
+      </select>
+      <button type="submit">Add event</button>
+    </form>
+  </section>
+
+  {% for list in lists %}
+  <section>
+    <h2>{{ list.name }}</h2>
+    <ul class="items">
+      {% for item in items_by_list[list.id] %}
+        <li>
+          <form method="post" action="/items/{{ item.id }}/toggle" style="display:inline">
+            <input type="hidden" name="done" value="1">
+            <button type="submit">&check;</button>
+          </form>
+          {{ item.text }}
+          <span class="tag">by {{ item.created_by_name }}{% if item.assigned_to_name %} &rarr; {{ item.assigned_to_name }}{% endif %}</span>
+          <form method="post" action="/items/{{ item.id }}/delete" style="display:inline">
+            <button type="submit">x</button>
+          </form>
+        </li>
+      {% else %}
+        <li>Nothing here.</li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="/items/add" class="add-form">
+      <input type="hidden" name="list_id" value="{{ list.id }}">
+      <input name="text" placeholder="Add to {{ list.name }}" required>
+      <select name="created_by" required>
+        {% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+      <select name="assigned_to">
+        <option value="">(no assignee)</option>
+        {% for p in people %}<option value="{{ p.id }}">assign to {{ p.name }}</option>{% endfor %}
+      </select>
+      <button type="submit">Add</button>
+    </form>
+  </section>
+  {% endfor %}
+</body>
+</html>

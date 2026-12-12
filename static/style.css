@@ -1,0 +1,15 @@
+body {
+  font-family: -apple-system, system-ui, sans-serif;
+  max-width: 700px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+  color: #1a1a1a;
+}
+h1 { margin-bottom: 0.5rem; }
+section { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid #e5e5e5; }
+ul { list-style: none; padding: 0; }
+li { padding: 0.4rem 0; display: flex; align-items: center; gap: 0.5rem; }
+.tag { font-size: 0.75rem; color: #888; margin-left: auto; }
+.add-form { display: flex; gap: 0.4rem; margin-top: 0.75rem; flex-wrap: wrap; }
+.add-form input, .add-form select { padding: 0.4rem; }
+button { cursor: pointer; }
