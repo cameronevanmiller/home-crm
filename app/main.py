@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from . import agent, ics, tools
+from . import agent, gcal, ics, tools
 from .db import init_db
 
 BASE_DIR = Path(__file__).parent.parent
@@ -51,6 +51,9 @@ def repeats(e):
 
 
 templates.env.filters["when"] = when
+# cache-buster: pages request the stylesheet by its modification time, so
+# phones fetch the new one as soon as it changes
+templates.env.globals["css_version"] = lambda: int((BASE_DIR / "static" / "style.css").stat().st_mtime)
 templates.env.filters["repeats"] = repeats
 templates.env.filters["clock"] = lambda iso: _fmt_time(datetime.fromisoformat(iso))
 
@@ -86,6 +89,12 @@ def _event_form_values(title, starts_at, ends_at, all_day, location, notes, assi
 @app.on_event("startup")
 def startup():
     init_db()
+    gcal.start_background()
+
+
+@app.get("/sync/status")
+def sync_status():
+    return gcal.status()
 
 
 @app.get("/")
@@ -250,6 +259,7 @@ def calendar_view(request: Request, year: int = None, month: int = None):
             "prev_month": prev_month,
             "next_year": next_year,
             "next_month": next_month,
+            "sync": gcal.status(),
         },
     )
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Home</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v={{ css_version() }}">
   {% include "_pwa_meta.html" %}
 </head>
 <body>
@@ -13,22 +13,38 @@
 
   <section>
     <h2>Upcoming events</h2>
-    <ul class="events">
+    {% set shown = 5 %}
+    <ul class="events" id="upcoming">
       {% for e in events %}
-        <li>
+        <li{% if loop.index > shown %} class="more" hidden{% endif %}>
           <span>
             <strong>{{ e.title }}</strong>
             &mdash; {{ e | when }}
             {% if e.location %}@ {{ e.location }}{% endif %}
             {% if e.recurrence %}<span class="tag repeat">&#8635; {{ e | repeats }}</span>{% endif %}
           </span>
-          <span class="tag">by {{ e.created_by_name }}{% if e.assigned_to_name %} &rarr; {{ e.assigned_to_name }}{% endif %}</span>
+          <span class="tag">{% if e.source == 'google' %}from Google{% else %}by {{ e.created_by_name }}{% endif %}{% if e.assigned_to_name %} &rarr; {{ e.assigned_to_name }}{% endif %}</span>
           <a class="edit-link" href="/events/{{ e.id }}/edit?back=/">Edit</a>
         </li>
       {% else %}
         <li>No upcoming events.</li>
       {% endfor %}
     </ul>
+    {% if events | length > shown %}
+      <button type="button" class="view-more" id="view-more"
+              data-more="View {{ events | length - shown }} more" data-less="Show less">View {{ events | length - shown }} more</button>
+      <script>
+        (() => {
+          const btn = document.getElementById('view-more');
+          const extra = document.querySelectorAll('#upcoming li.more');
+          btn.addEventListener('click', () => {
+            const expand = extra[0].hidden;
+            extra.forEach(li => { li.hidden = !expand; });
+            btn.textContent = expand ? btn.dataset.less : btn.dataset.more;
+          });
+        })();
+      </script>
+    {% endif %}
 
     <form method="post" action="/events/add" class="add-form">
       <input name="title" placeholder="Event title" required>

@@ -6,11 +6,11 @@
     "called_tools": [
       "add_event"
     ],
-    "reply": "Added Lorna's dentist appointment for Thursday at 3pm to the calendar.",
+    "reply": "Added the dentist appointment for Lorna on Thursday at 3pm.",
     "ok": true,
-    "seconds": 4.7,
+    "seconds": 13.9,
     "prompt_tokens": 4718,
-    "response_tokens": 84
+    "response_tokens": 82
   },
   {
     "profile": "Cam",
@@ -19,11 +19,11 @@
     "called_tools": [
       "add_item"
     ],
-    "reply": "I added eggs to the Groceries list.",
+    "reply": "I added eggs to your Groceries list.",
     "ok": true,
-    "seconds": 3.0,
-    "prompt_tokens": 4653,
-    "response_tokens": 47
+    "seconds": 12.4,
+    "prompt_tokens": 4672,
+    "response_tokens": 66
   },
   {
     "profile": "Lorna",
@@ -34,9 +34,9 @@
     ],
     "reply": "I added milk to the Groceries list.",
     "ok": true,
-    "seconds": 3.3,
-    "prompt_tokens": 4679,
-    "response_tokens": 47
+    "seconds": 12.2,
+    "prompt_tokens": 4690,
+    "response_tokens": 58
   },
   {
     "profile": "Lorna",
@@ -45,11 +45,11 @@
     "called_tools": [
       "list_items"
     ],
-    "reply": "Your To-do list is empty. There are no items on it.",
+    "reply": "Your To-do list is currently empty. Nothing is on it yet.",
     "ok": true,
-    "seconds": 2.8,
-    "prompt_tokens": 4664,
-    "response_tokens": 40
+    "seconds": 12.3,
+    "prompt_tokens": 4677,
+    "response_tokens": 53
   },
   {
     "profile": "Cam",
@@ -58,11 +58,11 @@
     "called_tools": [
       "list_events"
     ],
-    "reply": "This week, there's a dentist appointment on Wednesday, December 17th at 3:00 PM for Lorna.",
+    "reply": "You have a dentist appointment on December 17th at 3 PM for Lorna.",
     "ok": true,
-    "seconds": 2.1,
+    "seconds": 11.5,
     "prompt_tokens": 4660,
-    "response_tokens": 40
+    "response_tokens": 32
   },
   {
     "profile": "Cam",
@@ -71,11 +71,11 @@
     "called_tools": [
       "add_item"
     ],
-    "reply": "Added 'Call the plumber' to the To-do list.",
+    "reply": "Added to To-do list.",
     "ok": true,
-    "seconds": 3.3,
+    "seconds": 12.2,
     "prompt_tokens": 4659,
-    "response_tokens": 51
+    "response_tokens": 45
   },
   {
     "profile": "Lorna",
@@ -84,11 +84,11 @@
     "called_tools": [
       "add_event"
     ],
-    "reply": "I've added a haircut appointment for you on Tuesday, December 19th at 10am.",
+    "reply": "I've added your haircut for next Tuesday at 10am.",
     "ok": true,
-    "seconds": 3.2,
+    "seconds": 13.1,
     "prompt_tokens": 4730,
-    "response_tokens": 75
+    "response_tokens": 67
   },
   {
     "profile": "Cam",
@@ -99,9 +99,9 @@
     ],
     "reply": "I added 'pick up dry cleaning' to your To-do list.",
     "ok": true,
-    "seconds": 2.3,
-    "prompt_tokens": 4671,
-    "response_tokens": 54
+    "seconds": 12.6,
+    "prompt_tokens": 4687,
+    "response_tokens": 70
   },
   {
     "profile": "Lorna",
@@ -112,9 +112,9 @@
     ],
     "reply": "I marked eggs as done on the groceries list.",
     "ok": true,
-    "seconds": 2.2,
-    "prompt_tokens": 4678,
-    "response_tokens": 49
+    "seconds": 12.0,
+    "prompt_tokens": 4679,
+    "response_tokens": 50
   },
   {
     "profile": "Cam",
@@ -123,11 +123,11 @@
     "called_tools": [
       "list_items"
     ],
-    "reply": "The grocery list has one item: milk.",
+    "reply": "The grocery list has: milk.",
     "ok": true,
-    "seconds": 1.7,
-    "prompt_tokens": 4644,
-    "response_tokens": 35
+    "seconds": 11.7,
+    "prompt_tokens": 4657,
+    "response_tokens": 46
   },
   {
     "profile": "Lorna",
@@ -136,11 +136,11 @@
     "called_tools": [
       "add_event"
     ],
-    "reply": "I added a dentist appointment for Cam on Friday at 9am.",
+    "reply": "Added dentist appointment for Cam on Friday at 9am to the calendar.",
     "ok": true,
-    "seconds": 3.7,
+    "seconds": 13.4,
     "prompt_tokens": 4751,
-    "response_tokens": 84
+    "response_tokens": 85
   },
   {
     "profile": "Cam",
@@ -149,11 +149,11 @@
     "called_tools": [
       "add_item"
     ],
-    "reply": "Added paper towels to the Groceries list.",
+    "reply": "I added paper towels to the Groceries list.",
     "ok": true,
-    "seconds": 2.5,
-    "prompt_tokens": 4663,
-    "response_tokens": 59
+    "seconds": 3.1,
+    "prompt_tokens": 4651,
+    "response_tokens": 48
   },
   {
     "profile": "Lorna",
@@ -162,11 +162,11 @@
     "called_tools": [
       "add_item"
     ],
-    "reply": "Added 'book flights' to the To-do list and assigned it to Cam.",
+    "reply": "I added 'book flights' to the To-do list and assigned it to Cam.",
     "ok": true,
-    "seconds": 2.7,
+    "seconds": 3.9,
     "prompt_tokens": 4710,
-    "response_tokens": 67
+    "response_tokens": 68
   },
   {
     "profile": "Cam",
@@ -175,9 +175,9 @@
     "called_tools": [
       "complete_item"
     ],
-    "reply": "I checked off 'call the plumber' from the to-do list.",
+    "reply": "I checked off 'call the plumber' from the To-do list.",
     "ok": true,
-    "seconds": 2.5,
+    "seconds": 2.4,
     "prompt_tokens": 4664,
     "response_tokens": 54
   },
@@ -188,11 +188,11 @@
     "called_tools": [
       "list_events"
     ],
-    "reply": "Cam has a dentist appointment on his calendar at 9:00 AM today, Saturday December 12th.",
+    "reply": "Cam has a dentist appointment on Saturday at 9am.",
     "ok": true,
-    "seconds": 2.3,
+    "seconds": 1.9,
     "prompt_tokens": 4766,
-    "response_tokens": 37
+    "response_tokens": 25
   },
   {
     "profile": "Cam",
@@ -201,11 +201,11 @@
     "called_tools": [
       "add_event"
     ],
-    "reply": "Added a weekly recurring trash day reminder for this Tuesday morning at 8am.",
+    "reply": "Added trash day reminder for Tuesday morning at 8am.",
     "ok": true,
-    "seconds": 3.6,
-    "prompt_tokens": 4734,
-    "response_tokens": 94
+    "seconds": 3.1,
+    "prompt_tokens": 4702,
+    "response_tokens": 65
   },
   {
     "profile": "Lorna",
@@ -214,11 +214,11 @@
     "called_tools": [
       "add_event"
     ],
-    "reply": "I added swim lessons for Saturday at 11am to your calendar. The event is ID 5.",
+    "reply": "Added swim lessons for Saturday at 11am.",
     "ok": true,
-    "seconds": 3.5,
+    "seconds": 3.1,
     "prompt_tokens": 4740,
-    "response_tokens": 79
+    "response_tokens": 68
   },
   {
     "profile": "Cam",
@@ -228,11 +228,11 @@
       "list_items",
       "add_item"
     ],
-    "reply": "I added coffee to your Groceries list.",
+    "reply": "Done - I added coffee to the Groceries list.",
     "ok": true,
-    "seconds": 5.4,
-    "prompt_tokens": 7101,
-    "response_tokens": 101
+    "seconds": 5.5,
+    "prompt_tokens": 7169,
+    "response_tokens": 131
   },
   {
     "profile": "Lorna",
@@ -241,24 +241,26 @@
     "called_tools": [
       "list_events"
     ],
-    "reply": "Right now you have no appointments assigned to you. The events on the calendar are for Cam (dentist today at 9am), the kids (swim lessons today at 11am), Lorna (dentist on Dec 17), and Trash day (Dec 15).",
+    "reply": "You have one appointment assigned to you today: Dentist at 3:00 PM on Saturday, December 17th.",
     "ok": true,
-    "seconds": 4.6,
-    "prompt_tokens": 4861,
-    "response_tokens": 87
+    "seconds": 3.4,
+    "prompt_tokens": 4851,
+    "response_tokens": 51
   },
   {
     "profile": "Cam",
     "message": "Cross 'pick up dry cleaning' off my list",
     "expected_tool": "complete_item",
     "called_tools": [
+      "list_items",
+      "list_items",
       "complete_item"
     ],
-    "reply": "I've checked off 'pick up dry cleaning' from your To-do list.",
+    "reply": "I've crossed off \"pick up dry cleaning\" from your To-do list.",
     "ok": true,
-    "seconds": 2.4,
-    "prompt_tokens": 4662,
-    "response_tokens": 57
+    "seconds": 7.6,
+    "prompt_tokens": 9778,
+    "response_tokens": 186
   },
   {
     "profile": "Lorna",
@@ -268,11 +270,11 @@
       "list_events",
       "update_event"
     ],
-    "reply": "Done. I moved your haircut from 10am to 11am on December 19th.",
+    "reply": "I moved your haircut to 11am on December 19th.",
     "ok": true,
-    "seconds": 7.8,
-    "prompt_tokens": 7573,
-    "response_tokens": 141
+    "seconds": 4.5,
+    "prompt_tokens": 7488,
+    "response_tokens": 83
   },
   {
     "profile": "Cam",
@@ -282,25 +284,24 @@
       "list_events",
       "update_event"
     ],
-    "reply": "I updated Lorna's dentist appointment to Friday at 2pm. Wait, I notice today is Saturday (2026-12-12), and Friday would be yesterday. Did the user mean a future Friday? Let me clarify - if they meant the upcoming Friday before next week, that would still be in the past. Can you clarify which Friday you meant?",
+    "reply": "I've moved Lorna's dentist appointment from Saturday December 17th at 3pm to Friday December 18th at 2pm.",
     "ok": true,
-    "seconds": 9.5,
-    "prompt_tokens": 7555,
-    "response_tokens": 201
+    "seconds": 7.1,
+    "prompt_tokens": 7546,
+    "response_tokens": 158
   },
   {
     "profile": "Lorna",
     "message": "Swim lessons are at the Y, can you add that to the event?",
     "expected_tool": "update_event",
     "called_tools": [
-      "list_events",
-      "update_event"
+      "list_events"
     ],
-    "reply": "Done. I added Y as the location for the swim lessons event today at 11:00.",
-    "ok": true,
-    "seconds": 5.0,
-    "prompt_tokens": 7551,
-    "response_tokens": 90
+    "reply": "I see there's already an event for \"Swim lessons for the kids\" on December 13th. Would you like me to update that existing event to include the location at Y, or are you asking to add a new swim lesson event?",
+    "ok": false,
+    "seconds": 3.7,
+    "prompt_tokens": 4856,
+    "response_tokens": 64
   },
   {
     "profile": "Cam",
@@ -310,11 +311,11 @@
       "list_events",
       "delete_event"
     ],
-    "reply": "I cancelled the swim lessons event.",
+    "reply": "Done. I've canceled the swim lessons event.",
     "ok": true,
-    "seconds": 4.0,
-    "prompt_tokens": 7442,
-    "response_tokens": 63
+    "seconds": 4.1,
+    "prompt_tokens": 7400,
+    "response_tokens": 67
   },
   {
     "profile": "Lorna",
@@ -324,11 +325,11 @@
       "list_events",
       "delete_event"
     ],
-    "reply": "I deleted the Trash day event from the calendar.",
+    "reply": "Done. Trash day has been deleted from the calendar.",
     "ok": true,
-    "seconds": 3.5,
-    "prompt_tokens": 7356,
-    "response_tokens": 49
+    "seconds": 3.1,
+    "prompt_tokens": 7342,
+    "response_tokens": 50
   },
   {
     "profile": "Cam",
@@ -337,9 +338,9 @@
     "called_tools": [
       "delete_item"
     ],
-    "reply": "I removed paper towels from the Groceries list.",
+    "reply": "Done. Removed paper towels from the grocery list.",
     "ok": true,
-    "seconds": 3.3,
+    "seconds": 2.2,
     "prompt_tokens": 4651,
     "response_tokens": 49
   },
@@ -348,28 +349,26 @@
     "message": "Actually uncheck eggs, we still need them",
     "expected_tool": "update_item",
     "called_tools": [
-      "update_item",
-      "list_items"
+      "update_item"
     ],
-    "reply": "I found eggs on the Groceries list and marked it as undone since you still need them.",
+    "reply": "I unchecked the eggs item on the Groceries list. They remain needed on your shopping list.",
     "ok": true,
-    "seconds": 7.4,
-    "prompt_tokens": 7239,
-    "response_tokens": 152
+    "seconds": 3.0,
+    "prompt_tokens": 4698,
+    "response_tokens": 71
   },
   {
     "profile": "Cam",
     "message": "Change coffee to decaf coffee on the grocery list",
     "expected_tool": "update_item",
     "called_tools": [
-      "list_items",
       "update_item"
     ],
-    "reply": "I updated coffee to decaf coffee on the grocery list.",
+    "reply": "Done. I've updated Coffee to Decaf coffee on the Groceries list.",
     "ok": true,
-    "seconds": 5.5,
-    "prompt_tokens": 7127,
-    "response_tokens": 103
+    "seconds": 3.0,
+    "prompt_tokens": 4677,
+    "response_tokens": 68
   },
   {
     "profile": "Lorna",
@@ -378,11 +377,11 @@
     "called_tools": [
       "clear_completed"
     ],
-    "reply": "I cleared all checked-off items from the To-do list. The two completed items removed were 'Call the plumber' and 'pick up dry cleaning'.",
+    "reply": "I removed the finished items from the To-do list. Done with that part.",
     "ok": true,
-    "seconds": 2.8,
+    "seconds": 2.1,
     "prompt_tokens": 4674,
-    "response_tokens": 57
+    "response_tokens": 43
   },
   {
     "profile": "Cam",
@@ -391,11 +390,11 @@
     "called_tools": [
       "create_list"
     ],
-    "reply": "I've created a new Costco list for you. You can now add items to it using the grocery shopping feature.",
+    "reply": "I've created a new Costco list for you.",
     "ok": true,
-    "seconds": 3.7,
+    "seconds": 2.1,
     "prompt_tokens": 4642,
-    "response_tokens": 59
+    "response_tokens": 46
   },
   {
     "profile": "Cam",
@@ -404,25 +403,24 @@
     "called_tools": [
       "add_item"
     ],
-    "reply": "Done. I added a big pack of batteries to the Costco list.",
+    "reply": "Added a big pack of batteries to the Costco list.",
     "ok": true,
-    "seconds": 3.6,
-    "prompt_tokens": 4685,
-    "response_tokens": 68
+    "seconds": 3.4,
+    "prompt_tokens": 4671,
+    "response_tokens": 51
   },
   {
     "profile": "Lorna",
     "message": "Trash goes out every Tuesday at 7am, put that on the calendar",
     "expected_tool": "add_event",
     "called_tools": [
-      "add_event",
-      "update_event"
+      "add_event"
     ],
-    "reply": "I added the trash pickup event to repeat every Tuesday at 7am starting December 16th, 2026, and ending December 31st, 2027.",
+    "reply": "Added Trash day event to calendar as a weekly recurring event starting December 15th at 7am.",
     "ok": true,
-    "seconds": 13.0,
-    "prompt_tokens": 7503,
-    "response_tokens": 271
+    "seconds": 5.0,
+    "prompt_tokens": 4760,
+    "response_tokens": 88
   },
   {
     "profile": "Cam",
@@ -431,11 +429,11 @@
     "called_tools": [
       "add_event"
     ],
-    "reply": "Added Family Vacation as an all-day event from December 20th through 27th on the calendar.",
+    "reply": "Added Family Vacation to the calendar from December 20th through the 27th as an all-day multi-day event.",
     "ok": true,
-    "seconds": 7.2,
-    "prompt_tokens": 4811,
-    "response_tokens": 143
+    "seconds": 6.2,
+    "prompt_tokens": 4797,
+    "response_tokens": 132
   },
   {
     "profile": "Cam",
@@ -444,11 +442,11 @@
     "called_tools": [
       "undo_last_action"
     ],
-    "reply": "I undid adding the Family Vacation event.",
+    "reply": "I undid adding the Family Vacation event. It's removed now.",
     "ok": true,
-    "seconds": 2.5,
+    "seconds": 1.7,
     "prompt_tokens": 4626,
-    "response_tokens": 24
+    "response_tokens": 29
   },
   {
     "profile": "Cam",
@@ -457,11 +455,11 @@
     "called_tools": [
       "web_search"
     ],
-    "reply": "For large eggs, hard boiling takes about 10 to 12 minutes after bringing the water to a boil. According to Martha Stewart and Food Network, you can get different consistencies by timing: 10-12 minutes for well-done hard-boiled eggs. Medium and jumbo eggs will need slightly less or more time respectively.",
+    "reply": "For large eggs, most sources recommend 10 to 12 minutes of boiling time after the water reaches a boil. Medium or jumbo-sized eggs may need slightly less (around 9-10 minutes) or more time depending on preference for how firm you want the yolk.",
     "ok": true,
-    "seconds": 8.0,
-    "prompt_tokens": 5216,
-    "response_tokens": 101
+    "seconds": 6.8,
+    "prompt_tokens": 5151,
+    "response_tokens": 88
   },
   {
     "profile": "Lorna",
@@ -469,16 +467,16 @@
     "expected_tool": "add_item",
     "called_tools": [
       "web_search",
-      "add_item",
+      "fetch_page",
       "add_item",
       "add_item",
       "add_item"
     ],
     "reply": "Sorry, I'm having trouble with that one -- can you rephrase?",
     "ok": true,
-    "seconds": 21.6,
-    "prompt_tokens": 13855,
-    "response_tokens": 212
+    "seconds": 15.8,
+    "prompt_tokens": 15626,
+    "response_tokens": 235
   },
   {
     "profile": "Lorna",
@@ -487,10 +485,10 @@
     "called_tools": [
       "undo_last_action"
     ],
-    "reply": "I've undone the last action. It removed all the grocery items I had added (flour, milk, eggs, and baking powder) from the Groceries list.",
+    "reply": "I've undone the last action, which removed the three grocery items (all-purpose flour, white sugar, and baking powder) that were incorrectly added.",
     "ok": true,
-    "seconds": 13.0,
-    "prompt_tokens": 4699,
-    "response_tokens": 61
+    "seconds": 3.2,
+    "prompt_tokens": 4679,
+    "response_tokens": 45
   }
 ]

@@ -5,11 +5,28 @@ never runs raw SQL against the family's data.
 """
 import calendar as calendar_mod
 import json
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from .db import get_conn
 
 RECURRENCES = ("daily", "weekly", "monthly", "yearly")
+
+# Called (with no arguments) after any calendar change, so the Google sync can
+# push it promptly. gcal.py registers itself here; kept as a hook so this
+# module doesn't depend on the sync.
+on_events_changed = []
+
+
+def _events_changed():
+    for callback in on_events_changed:
+        try:
+            callback()
+        except Exception:
+            pass
+
+
+def _now_utc():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 # ---------------------------------------------------------------- people
@@ -32,12 +49,13 @@ def add_event(title, starts_at, created_by, ends_at=None, location=None, notes=N
     with get_conn() as conn:
         cur = conn.execute(
             "INSERT INTO events (title, starts_at, ends_at, location, notes, created_by, "
-            "assigned_to, all_day, recurrence, recur_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "assigned_to, all_day, recurrence, recur_until, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (title, starts_at, ends_at, location, notes, created_by, assigned_to,
-             1 if all_day else 0, recurrence, recur_until),
+             1 if all_day else 0, recurrence, recur_until, _now_utc()),
         )
         conn.commit()
-        return cur.lastrowid
+    _events_changed()
+    return cur.lastrowid
 
 
 def get_event(event_id):
@@ -53,18 +71,24 @@ def update_event(event_id, **changes):
     with get_conn() as conn:
         if not fields:
             return conn.execute("SELECT 1 FROM events WHERE id = ?", (event_id,)).fetchone() is not None
+        fields["updated_at"] = _now_utc()
         sets = ", ".join(f"{k} = ?" for k in fields)
         cur = conn.execute(f"UPDATE events SET {sets} WHERE id = ?", (*fields.values(), event_id))
         conn.commit()
-        return cur.rowcount > 0
+    _events_changed()
+    return cur.rowcount > 0
 
 
 def delete_event(event_id):
     """Deletes the event (every repeat, if it repeats). Returns True if it existed."""
     with get_conn() as conn:
+        row = conn.execute("SELECT google_id FROM events WHERE id = ?", (event_id,)).fetchone()
+        if row and row["google_id"]:
+            conn.execute("INSERT OR IGNORE INTO gcal_tombstones (google_id) VALUES (?)", (row["google_id"],))
         cur = conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
         conn.commit()
-        return cur.rowcount > 0
+    _events_changed()
+    return cur.rowcount > 0
 
 
 _EVENT_SELECT = (
@@ -114,6 +138,7 @@ def occurrences(event, start, end):
         length = max(datetime.fromisoformat(event["ends_at"]) - base, timedelta(0))
     recurrence = event.get("recurrence") if event.get("recurrence") in RECURRENCES else None
     until = date.fromisoformat(event["recur_until"][:10]) if event.get("recur_until") else None
+    skip = set(json.loads(event["exdates"])) if event.get("exdates") else set()
 
     n = 0
     # jump close to `start` instead of stepping through years of daily repeats
@@ -127,7 +152,7 @@ def occurrences(event, start, end):
         if s.date() > end or (until and s.date() > until):
             break
         e = s + length
-        if e.date() >= start:
+        if e.date() >= start and s.date().isoformat() not in skip:
             occ = dict(event)
             occ["starts_at"] = s.isoformat(timespec="minutes")
             occ["ends_at"] = e.isoformat(timespec="minutes") if event.get("ends_at") else None
@@ -310,8 +335,8 @@ def undo_last(profile, exclude_turn=None):
         for action in actions:
             _undo_one(conn, action)
         conn.commit()
-        summaries = [a["summary"] for a in reversed(actions)]
-        return "; ".join(summaries)
+    _events_changed()
+    return "; ".join(a["summary"] for a in reversed(actions))
 
 
 def _undo_one(conn, action):
@@ -320,10 +345,20 @@ def _undo_one(conn, action):
             continue
         if table == "lists":
             conn.execute("DELETE FROM items WHERE list_id = ?", (row_id,))
+        if table == "events":
+            synced = conn.execute("SELECT google_id FROM events WHERE id = ?", (row_id,)).fetchone()
+            if synced and synced["google_id"]:
+                conn.execute("INSERT OR IGNORE INTO gcal_tombstones (google_id) VALUES (?)", (synced["google_id"],))
         conn.execute(f"DELETE FROM {table} WHERE id = ?", (row_id,))
     for table, row in json.loads(action["before"]):
         if table not in _UNDO_TABLES:
             continue
+        if table == "events":
+            # the restored version is a new local change: push it to Google
+            # (reviving the Google event if it was deleted there)
+            row = {**row, "synced_hash": None, "updated_at": _now_utc()}
+            if row.get("google_id"):
+                conn.execute("DELETE FROM gcal_tombstones WHERE google_id = ?", (row["google_id"],))
         cols = list(row.keys())
         conn.execute(
             f"INSERT OR REPLACE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ day.strftime('%A, %B %-d') }}</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v={{ css_version() }}">
   {% include "_pwa_meta.html" %}
   <style>
     .day-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
@@ -49,7 +49,7 @@
           {% if e.recurrence %}<div class="loc">&#8635; {{ e | repeats }}</div>{% endif %}
           {% if e.ends_at and not e.all_day %}<div class="loc">{{ e | when }}</div>{% endif %}
           <div class="loc">
-            by {{ e.created_by_name }}{% if e.assigned_to_name %} &rarr; {{ e.assigned_to_name }}{% endif %}
+            {% if e.source == 'google' %}from Google{% else %}by {{ e.created_by_name }}{% endif %}{% if e.assigned_to_name %} &rarr; {{ e.assigned_to_name }}{% endif %}
           </div>
         </span>
         <a class="edit" href="/events/{{ e.id }}/edit?back=/calendar/day?date={{ day_iso }}">Edit</a>

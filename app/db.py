@@ -22,7 +22,13 @@ CREATE TABLE IF NOT EXISTS events (
     assigned_to INTEGER REFERENCES people(id),
     all_day INTEGER NOT NULL DEFAULT 0,
     recurrence TEXT,   -- NULL, 'daily', 'weekly', 'monthly' or 'yearly'
-    recur_until TEXT   -- last date a repeating event happens (YYYY-MM-DD), or NULL
+    recur_until TEXT,  -- last date a repeating event happens (YYYY-MM-DD), or NULL
+    exdates TEXT,      -- JSON list of YYYY-MM-DD dates a repeating event skips (from Google)
+    source TEXT NOT NULL DEFAULT 'local',  -- 'local' or 'google' (where it was created)
+    updated_at TEXT,   -- UTC ISO time of the last local change, for sync conflicts
+    google_id TEXT UNIQUE,  -- the matching Google Calendar event id, once synced
+    google_updated TEXT,    -- Google's 'updated' stamp as of the last sync
+    synced_hash TEXT        -- fingerprint of the synced fields as of the last sync
 );
 
 CREATE TABLE IF NOT EXISTS lists (
@@ -47,6 +53,12 @@ CREATE TABLE IF NOT EXISTS chats (
     updated_at TEXT
 );
 
+-- Google events deleted here, waiting to be deleted in Google on the next sync
+CREATE TABLE IF NOT EXISTS gcal_tombstones (
+    google_id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- what the agent changed, so "undo that" can put it back
 CREATE TABLE IF NOT EXISTS agent_actions (
     id INTEGER PRIMARY KEY,
@@ -66,6 +78,12 @@ MIGRATIONS = {
         "all_day": "INTEGER NOT NULL DEFAULT 0",
         "recurrence": "TEXT",
         "recur_until": "TEXT",
+        "exdates": "TEXT",
+        "source": "TEXT NOT NULL DEFAULT 'local'",
+        "updated_at": "TEXT",
+        "google_id": "TEXT",
+        "google_updated": "TEXT",
+        "synced_hash": "TEXT",
     },
     "agent_actions": {
         "turn": "TEXT",
@@ -89,13 +107,14 @@ def init_db():
             for name, decl in columns.items():
                 if name not in existing:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS events_google_id ON events(google_id)")
         conn.executescript(SEED)
         conn.commit()
 
 
 @contextmanager
 def get_conn():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15)  # the sync thread and web requests share the file
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     try:

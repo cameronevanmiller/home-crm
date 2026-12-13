@@ -82,7 +82,8 @@ def build_calendar(events, name="Home CRM"):
         if e.get("location"):
             lines.append(f"LOCATION:{_escape(e['location'])}")
         notes = e.get("notes") or ""
-        notes = (notes + "\n" if notes else "") + f"Added by {e['created_by_name']} in Home CRM"
+        source = "Google Calendar" if e.get("source") == "google" else f"{e['created_by_name']} in Home CRM"
+        notes = (notes + "\n" if notes else "") + f"Added by {source}"
         lines.append(f"DESCRIPTION:{_escape(notes)}")
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
