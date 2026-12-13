@@ -277,41 +277,56 @@ def clear_chat(profile):
 _UNDO_TABLES = ("events", "items", "lists")
 
 
-def log_action(profile, summary, created=(), before=()):
+def log_action(profile, summary, created=(), before=(), turn=None):
     """Records an agent change. created: [(table, id)] rows it added.
     before: [(table, row_dict)] rows as they were before it changed/deleted them."""
     with get_conn() as conn:
         conn.execute(
-            "INSERT INTO agent_actions (profile, summary, created, before) VALUES (?, ?, ?, ?)",
-            (profile, summary, json.dumps(list(created)), json.dumps(list(before), default=str)),
+            "INSERT INTO agent_actions (profile, summary, created, before, turn) VALUES (?, ?, ?, ?, ?)",
+            (profile, summary, json.dumps(list(created)), json.dumps(list(before), default=str), turn),
         )
         conn.commit()
 
 
-def undo_last(profile):
-    """Reverts this profile's most recent not-yet-undone agent change.
-    Returns its summary, or None if there's nothing to undo."""
+def undo_last(profile, exclude_turn=None):
+    """Reverts this profile's most recent agent reply that changed something
+    -- every change in that reply, newest first. Returns a summary, or None
+    if there's nothing to undo. exclude_turn skips the reply in progress."""
     with get_conn() as conn:
-        action = conn.execute(
-            "SELECT * FROM agent_actions WHERE profile = ? AND undone = 0 ORDER BY id DESC LIMIT 1",
-            (profile,),
+        latest = conn.execute(
+            "SELECT * FROM agent_actions WHERE profile = ? AND undone = 0 AND (? IS NULL OR turn IS NOT ?) "
+            "ORDER BY id DESC LIMIT 1",
+            (profile, exclude_turn, exclude_turn),
         ).fetchone()
-        if action is None:
+        if latest is None:
             return None
-        for table, row_id in reversed(json.loads(action["created"])):
-            if table not in _UNDO_TABLES:
-                continue
-            if table == "lists":
-                conn.execute("DELETE FROM items WHERE list_id = ?", (row_id,))
-            conn.execute(f"DELETE FROM {table} WHERE id = ?", (row_id,))
-        for table, row in json.loads(action["before"]):
-            if table not in _UNDO_TABLES:
-                continue
-            cols = list(row.keys())
-            conn.execute(
-                f"INSERT OR REPLACE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
-                [row[c] for c in cols],
-            )
-        conn.execute("UPDATE agent_actions SET undone = 1 WHERE id = ?", (action["id"],))
+        if latest["turn"]:
+            actions = conn.execute(
+                "SELECT * FROM agent_actions WHERE profile = ? AND undone = 0 AND turn = ? ORDER BY id DESC",
+                (profile, latest["turn"]),
+            ).fetchall()
+        else:
+            actions = [latest]
+        for action in actions:
+            _undo_one(conn, action)
         conn.commit()
-        return action["summary"]
+        summaries = [a["summary"] for a in reversed(actions)]
+        return "; ".join(summaries)
+
+
+def _undo_one(conn, action):
+    for table, row_id in reversed(json.loads(action["created"])):
+        if table not in _UNDO_TABLES:
+            continue
+        if table == "lists":
+            conn.execute("DELETE FROM items WHERE list_id = ?", (row_id,))
+        conn.execute(f"DELETE FROM {table} WHERE id = ?", (row_id,))
+    for table, row in json.loads(action["before"]):
+        if table not in _UNDO_TABLES:
+            continue
+        cols = list(row.keys())
+        conn.execute(
+            f"INSERT OR REPLACE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+            [row[c] for c in cols],
+        )
+    conn.execute("UPDATE agent_actions SET undone = 1 WHERE id = ?", (action["id"],))

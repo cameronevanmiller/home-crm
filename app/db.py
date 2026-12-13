@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS agent_actions (
     created TEXT NOT NULL DEFAULT '[]',  -- JSON [[table, id], ...] rows the action added
     before TEXT NOT NULL DEFAULT '[]',   -- JSON [[table, row], ...] rows as they were before
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    undone INTEGER NOT NULL DEFAULT 0
+    undone INTEGER NOT NULL DEFAULT 0,
+    turn TEXT          -- actions from one agent reply share a turn, and undo together
 );
 """
 
@@ -65,6 +66,9 @@ MIGRATIONS = {
         "all_day": "INTEGER NOT NULL DEFAULT 0",
         "recurrence": "TEXT",
         "recur_until": "TEXT",
+    },
+    "agent_actions": {
+        "turn": "TEXT",
     },
 }
 

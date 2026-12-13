@@ -50,6 +50,22 @@ existing events/list items).
    This downloads ~7.6GB. `brew services start ollama` also installs
    its own LaunchAgent, so Ollama itself already survives reboots.
 
+   Then build the agent's model -- the same weights with a 16k context
+   window (Ollama's 4k default silently truncates long chats and web
+   pages):
+   ```bash
+   ollama create home-crm-qwen -f deploy/Modelfile
+   ```
+
+   Optional, for reliable web search: get a free key at
+   https://app.tavily.com (1,000 searches/month) and put it in
+   `secrets.env` in the project folder (gitignored):
+   ```
+   TAVILY_API_KEY=tvly-...
+   ```
+   Without it the agent falls back to free search, which works but is
+   flaky.
+
 5. **Verify the model is good enough on this hardware** — the Mac mini
    is slower than the laptop it was prototyped on, so don't skip this:
    ```bash

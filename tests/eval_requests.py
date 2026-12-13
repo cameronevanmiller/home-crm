@@ -1,4 +1,4 @@
-"""Stage 3 done-criteria: run 34 real-ish requests through the agent
+"""Stage 3 done-criteria: run 37 real-ish requests through the agent
 and score how many it gets right. Run with:
 
     .venv/bin/python -m tests.eval_requests
@@ -55,6 +55,10 @@ CASES = [
     ("Cam", "We're on vacation December 20th through the 27th", "add_event", "12-27"),
     # undo
     ("Cam", "Undo that", "undo_last_action", None),
+    # web
+    ("Cam", "How long should I hard boil an egg? Look it up.", "web_search", None),
+    ("Lorna", "Find a simple pancake recipe and add the ingredients to the grocery list", "add_item", None),
+    ("Lorna", "Undo that", "undo_last_action", None),
 ]
 
 

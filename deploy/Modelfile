@@ -1,0 +1,5 @@
+# The agent model: qwen3.5:9b with a 16k context window (Ollama defaults to 4k,
+# which silently truncates long chats and web pages). Build it with:
+#   ollama create home-crm-qwen -f deploy/Modelfile
+FROM qwen3.5:9b
+PARAMETER num_ctx 16384

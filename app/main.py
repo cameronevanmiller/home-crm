@@ -335,6 +335,18 @@ def _recent_turns(history, limit):
     return recent
 
 
+SAVED_TOOL_CHARS = 1200
+
+
+def _compact(message):
+    """Shortens big tool results (web pages, long lists) before saving, so
+    later turns stay fast. The model already used the full text this turn."""
+    content = message.get("content") or ""
+    if message.get("role") == "tool" and len(content) > SAVED_TOOL_CHARS:
+        return {**message, "content": content[:SAVED_TOOL_CHARS] + " ...(trimmed)"}
+    return message
+
+
 def _visible(history):
     """Just the bubbles a person sees: their messages and the agent's replies."""
     return [
@@ -363,6 +375,6 @@ def chat(req: ChatRequest):
     context = _recent_turns(saved, MODEL_CONTEXT_MESSAGES)
     reply, new_context, usage = agent.run_agent_turn(req.profile, req.message, context)
     # new_context = context + this turn; append only this turn to the full log
-    this_turn = new_context[len(context):]
+    this_turn = [_compact(m) for m in new_context[len(context):]]
     tools.save_chat(req.profile, _recent_turns(saved + this_turn, STORED_MESSAGES))
     return {"reply": reply, "usage": usage}
