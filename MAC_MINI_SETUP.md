@@ -57,14 +57,16 @@ existing events/list items).
    ollama create home-crm-qwen -f deploy/Modelfile
    ```
 
-   Optional, for reliable web search: get a free key at
-   https://app.tavily.com (1,000 searches/month) and put it in
-   `secrets.env` in the project folder (gitignored):
+   Optional, for reliable web search (free): create an API key at
+   https://ollama.com/settings/keys (free ollama.com account) and put
+   it in `secrets.env` in the project folder (gitignored):
    ```
-   TAVILY_API_KEY=tvly-...
+   OLLAMA_API_KEY=...
    ```
-   Without it the agent falls back to free search, which works but is
-   flaky.
+   Search order is Ollama -> Tavily (if `TAVILY_API_KEY` is set) -> free
+   no-key search. If Ollama's free allowance runs out (HTTP 402) it is
+   skipped, never billed. Pages are read locally; Ollama's web_fetch is
+   only used when a site blocks the local request.
 
 5. **Verify the model is good enough on this hardware** — the Mac mini
    is slower than the laptop it was prototyped on, so don't skip this:

@@ -33,6 +33,10 @@ class WebError(Exception):
     pass
 
 
+class _BlockedAddress(WebError):
+    """Private/local address -- never retried through another service."""
+
+
 def _secret(name):
     """Reads a key from the environment, else from secrets.env in the repo
     root (KEY=value lines; gitignored so it never reaches GitHub)."""
@@ -47,16 +51,64 @@ def _secret(name):
     return None
 
 
-def _search_tavily(key, query, max_results):
-    resp = httpx.post(
-        "https://api.tavily.com/search",
-        headers={"Authorization": f"Bearer {key}"},
-        json={"query": query, "max_results": max_results, "search_depth": "basic"},
-        timeout=TIMEOUT,
-    )
+class _ProviderUnavailable(Exception):
+    """This search provider can't answer right now (no key, quota used up,
+    bad key, network) -- try the next one. quiet=True: expected, don't log."""
+
+    def __init__(self, message, quiet=False):
+        super().__init__(message)
+        self.quiet = quiet
+
+
+def _log(msg):
+    print(f"[web] {msg}", flush=True)  # lands in logs/server.log
+
+
+def _ollama_post(path, payload):
+    key = _secret("OLLAMA_API_KEY")
+    if not key:
+        raise _ProviderUnavailable("no OLLAMA_API_KEY", quiet=True)
+    try:
+        resp = httpx.post(f"https://ollama.com/api/{path}", json=payload, timeout=TIMEOUT,
+                          headers={"Authorization": f"Bearer {key}"})
+    except httpx.HTTPError as e:
+        raise _ProviderUnavailable(f"ollama {path} network error: {type(e).__name__}")
+    if resp.status_code == 402:
+        # free allowance used up -- never fall into paid usage, just move on
+        raise _ProviderUnavailable(f"ollama {path}: free allowance used up (402)")
     if resp.status_code in (401, 403):
-        raise WebError("The Tavily search key was rejected -- check secrets.env")
-    resp.raise_for_status()
+        raise _ProviderUnavailable(f"ollama {path}: key rejected ({resp.status_code}) -- check secrets.env")
+    if resp.status_code == 429:
+        raise _ProviderUnavailable(f"ollama {path}: rate limited (429)")
+    if resp.status_code >= 400:
+        raise _ProviderUnavailable(f"ollama {path}: error {resp.status_code}")
+    return resp.json()
+
+
+def _search_ollama(query, max_results):
+    data = _ollama_post("web_search", {"query": query, "max_results": min(max_results, 10)})
+    return [
+        {"title": r.get("title", ""), "url": r.get("url", ""), "snippet": (r.get("content") or "")[:400]}
+        for r in data.get("results", [])
+        if str(r.get("url", "")).startswith(("http://", "https://"))
+    ]
+
+
+def _search_tavily(query, max_results):
+    key = _secret("TAVILY_API_KEY")
+    if not key:
+        raise _ProviderUnavailable("no TAVILY_API_KEY", quiet=True)
+    try:
+        resp = httpx.post(
+            "https://api.tavily.com/search",
+            headers={"Authorization": f"Bearer {key}"},
+            json={"query": query, "max_results": max_results, "search_depth": "basic"},
+            timeout=TIMEOUT,
+        )
+    except httpx.HTTPError as e:
+        raise _ProviderUnavailable(f"tavily network error: {type(e).__name__}")
+    if resp.status_code >= 400:
+        raise _ProviderUnavailable(f"tavily error {resp.status_code}")
     return [
         {"title": r.get("title", ""), "url": r.get("url", ""), "snippet": (r.get("content") or "")[:400]}
         for r in resp.json().get("results", [])
@@ -85,30 +137,35 @@ def _search_free(query, max_results):
     return good
 
 
+# Tried in order; a provider without a key is skipped. All are free tiers --
+# a provider that reports its free allowance is used up is skipped, never paid.
+SEARCH_PROVIDERS = [("ollama", _search_ollama), ("tavily", _search_tavily), ("free", _search_free)]
+
+
 def search(query, max_results=MAX_RESULTS):
     query = str(query).strip()
     if not query:
         raise WebError("query is required")
-    results = []
-    key = _secret("TAVILY_API_KEY")
-    if key:
+    for name, provider in SEARCH_PROVIDERS:
         try:
-            results = _search_tavily(key, query, max_results)
-        except WebError:
-            raise
-        except Exception:
-            results = []  # Tavily down -- fall through to the free search
-    if not results:
-        results = _search_free(query, max_results)
-    if not results:
-        raise WebError("Search isn't returning results right now. Try different words, or try again in a minute.")
-    return results[:max_results]
+            results = provider(query, max_results)
+        except _ProviderUnavailable as e:
+            if not e.quiet:
+                _log(f"search via {name} skipped: {e}")
+            continue
+        except Exception as e:
+            _log(f"search via {name} failed: {type(e).__name__}: {e}")
+            continue
+        if results:
+            return results[:max_results]
+        _log(f"search via {name}: no results for {query!r}")
+    raise WebError("Search isn't returning results right now. Try different words, or try again in a minute.")
 
 
 def _check_public(url):
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise WebError("Only http(s) web addresses can be fetched")
+        raise _BlockedAddress("Only http(s) web addresses can be fetched")
     host = parsed.hostname
     try:
         infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80),
@@ -119,7 +176,7 @@ def _check_public(url):
         ip = ipaddress.ip_address(info[4][0].split("%")[0])
         if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast
                 or ip.is_reserved or ip.is_unspecified or ip in ipaddress.ip_network("100.64.0.0/10")):
-            raise WebError("That address is on a private network and can't be fetched")
+            raise _BlockedAddress("That address is on a private network and can't be fetched")
 
 
 def _html_to_text(html):
@@ -135,6 +192,31 @@ def _html_to_text(html):
 
 
 def fetch_page(url, max_chars=MAX_PAGE_CHARS):
+    """Reads a page from this machine (free, no quota). If the site blocks
+    or errors, falls back to Ollama's web_fetch when a key is set."""
+    url = str(url).strip()
+    if url and "://" not in url:
+        url = "https://" + url
+    try:
+        return _fetch_local(url, max_chars)
+    except _BlockedAddress:
+        raise
+    except WebError as local_error:
+        try:
+            data = _ollama_post("web_fetch", {"url": url})
+        except _ProviderUnavailable:
+            raise local_error
+        text = data.get("content") or ""
+        return {
+            "url": url,
+            "title": data.get("title", ""),
+            "text": text[:max_chars],
+            "truncated": len(text) > max_chars,
+            "note": UNTRUSTED_NOTE,
+        }
+
+
+def _fetch_local(url, max_chars):
     url = str(url).strip()
     if url and "://" not in url:
         url = "https://" + url
