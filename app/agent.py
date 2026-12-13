@@ -443,7 +443,8 @@ def run_agent_turn(profile_name, user_message, history=None):
     for _ in range(MAX_TOOL_ROUNDS):
         resp = httpx.post(
             OLLAMA_URL,
-            json={"model": MODEL, "messages": messages, "tools": TOOL_SPECS, "stream": False, "think": THINK},
+            json={"model": MODEL, "messages": messages, "tools": TOOL_SPECS, "stream": False, "think": THINK,
+                  "keep_alive": -1},  # stay loaded: a cold start adds ~15s on the mini
             timeout=90,
         )
         resp.raise_for_status()
