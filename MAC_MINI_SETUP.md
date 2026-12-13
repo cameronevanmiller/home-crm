@@ -57,16 +57,9 @@ existing events/list items).
    ollama create home-crm-qwen -f deploy/Modelfile
    ```
 
-   Optional, for reliable web search (free): create an API key at
-   https://ollama.com/settings/keys (free ollama.com account) and put
-   it in `secrets.env` in the project folder (gitignored):
-   ```
-   OLLAMA_API_KEY=...
-   ```
-   Search order is Ollama -> Tavily (if `TAVILY_API_KEY` is set) -> free
-   no-key search. If Ollama's free allowance runs out (HTTP 402) it is
-   skipped, never billed. Pages are read locally; Ollama's web_fetch is
-   only used when a site blocks the local request.
+   Web search needs no setup or keys: the agent queries DuckDuckGo's
+   plain-HTML page directly (Bing as backup) and reads only the passages
+   of a page relevant to the question.
 
 5. **Verify the model is good enough on this hardware** — the Mac mini
    is slower than the laptop it was prototyped on, so don't skip this:
