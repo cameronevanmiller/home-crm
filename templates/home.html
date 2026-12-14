@@ -12,11 +12,16 @@
   <h1>Home</h1>
 
   <section>
-    <h2>Upcoming events</h2>
+    <h2>Starred events <a class="all-link" href="/calendar">All events &rarr;</a></h2>
     {% set shown = 5 %}
     <ul class="events" id="upcoming">
       {% for e in events %}
         <li{% if loop.index > shown %} class="more" hidden{% endif %}>
+          <form method="post" action="/events/{{ e.id }}/star" class="star-form">
+            <input type="hidden" name="back" value="/">
+            {% if not e.starred %}<input type="hidden" name="starred" value="1">{% endif %}
+            <button type="submit" class="star{% if e.starred %} on{% endif %}" aria-label="{% if e.starred %}Unstar{% else %}Star{% endif %} {{ e.title }}">{% if e.starred %}&#9733;{% else %}&#9734;{% endif %}</button>
+          </form>
           <span>
             <strong>{{ e.title }}</strong>
             &mdash; {{ e | when }}
@@ -27,7 +32,7 @@
           <a class="edit-link" href="/events/{{ e.id }}/edit?back=/">Edit</a>
         </li>
       {% else %}
-        <li>No upcoming events.</li>
+        <li class="empty">Nothing starred. Tap &#9734; on an event in the calendar to pin it here.</li>
       {% endfor %}
     </ul>
     {% if events | length > shown %}
@@ -51,6 +56,7 @@
       <label class="inline">Starts <input name="starts_at" type="datetime-local" required></label>
       <label class="inline">Ends <input name="ends_at" type="datetime-local"></label>
       <label class="inline"><input type="checkbox" name="all_day" value="1"> All day</label>
+      <label class="inline"><input type="checkbox" name="starred" value="1" checked> &#9733; Star</label>
       <select name="recurrence">
         <option value="">Doesn't repeat</option>
         <option value="daily">Every day</option>

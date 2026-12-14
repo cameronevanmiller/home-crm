@@ -69,6 +69,11 @@ _EVENT_PROPS = {
         "description": "How often it repeats. Leave out for one-time events.",
     },
     "recur_until": {"type": "string", "description": "Optional last date it repeats, e.g. 2027-06-01."},
+    "starred": {
+        "type": "boolean",
+        "description": "Starred events are the important ones shown on the home page. "
+                       "Set true when they say star it, it's important, or don't let me forget; false to unstar.",
+    },
 }
 
 TOOL_SPECS = [
@@ -76,7 +81,7 @@ TOOL_SPECS = [
     _fn("list_events", "List upcoming calendar events with their ids. Repeating events appear once, at their next date."),
     _fn(
         "update_event",
-        "Change an existing event: reschedule, rename, location, who it's for, how it repeats. "
+        "Change an existing event: reschedule, rename, location, who it's for, how it repeats, star/unstar. "
         "Call list_events first to get its id. Only pass the fields that change.",
         {"event_id": {"type": "integer"}, **_EVENT_PROPS},
         ["event_id"],
@@ -234,6 +239,8 @@ def _event_changes(args):
             changes[k] = _iso(args[k], k)
     if args.get("all_day") is not None and args.get("all_day") != "":
         changes["all_day"] = 1 if _truthy(args["all_day"]) else 0
+    if args.get("starred") is not None and args.get("starred") != "":
+        changes["starred"] = 1 if _truthy(args["starred"]) else 0
     if changes.get("all_day"):
         for k in ("starts_at", "ends_at"):
             if k in changes:
@@ -260,6 +267,8 @@ def _event_for_model(e):
            if e.get(k)}
     if e.get("all_day"):
         out["all_day"] = True
+    if e.get("starred"):
+        out["starred"] = True
     if e.get("assigned_to_name"):
         out["for"] = e["assigned_to_name"]
     return out

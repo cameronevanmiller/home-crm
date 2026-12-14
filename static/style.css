@@ -20,6 +20,11 @@ button.view-more {
   display: block; width: 100%; margin: 0.25rem 0 0.75rem; padding: 0.6rem;
   background: none; border: 1px solid #ddd; border-radius: 8px; color: #3b82f6; font-size: 0.9rem;
 }
+form.star-form { display: inline; margin: 0; }
+button.star { background: none; border: none; padding: 0 0.2rem; font-size: 1.2rem; line-height: 1; color: #bbb; }
+button.star.on { color: #f59e0b; }
+h2 a.all-link { font-size: 0.8rem; font-weight: normal; color: #3b82f6; text-decoration: none; float: right; margin-top: 0.3rem; }
+li.empty { color: #888; }
 a.edit-link { font-size: 0.85rem; color: #3b82f6; text-decoration: none; padding: 0.2rem 0.4rem; }
 
 .toplevel-nav {

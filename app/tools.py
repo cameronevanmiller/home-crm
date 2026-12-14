@@ -40,18 +40,18 @@ def list_people():
 
 EVENT_FIELDS = (
     "title", "starts_at", "ends_at", "location", "notes", "assigned_to",
-    "all_day", "recurrence", "recur_until",
+    "all_day", "recurrence", "recur_until", "starred",
 )
 
 
 def add_event(title, starts_at, created_by, ends_at=None, location=None, notes=None,
-              assigned_to=None, all_day=False, recurrence=None, recur_until=None):
+              assigned_to=None, all_day=False, recurrence=None, recur_until=None, starred=False):
     with get_conn() as conn:
         cur = conn.execute(
             "INSERT INTO events (title, starts_at, ends_at, location, notes, created_by, "
-            "assigned_to, all_day, recurrence, recur_until, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "assigned_to, all_day, recurrence, recur_until, starred, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (title, starts_at, ends_at, location, notes, created_by, assigned_to,
-             1 if all_day else 0, recurrence, recur_until, _now_utc()),
+             1 if all_day else 0, recurrence, recur_until, 1 if starred else 0, _now_utc()),
         )
         conn.commit()
     _events_changed()
@@ -63,6 +63,15 @@ def get_event(event_id):
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
         return dict(row) if row else None
+
+
+def set_starred(event_id, starred):
+    """Stars/unstars an event. Local only (Google has no equivalent), so it
+    doesn't count as an edit for sync purposes."""
+    with get_conn() as conn:
+        cur = conn.execute("UPDATE events SET starred = ? WHERE id = ?", (1 if starred else 0, event_id))
+        conn.commit()
+    return cur.rowcount > 0
 
 
 def update_event(event_id, **changes):
@@ -171,10 +180,12 @@ def events_between(start, end):
     return out
 
 
-def list_events(upcoming_only=True):
+def list_events(upcoming_only=True, starred_only=False):
     """One entry per event. When upcoming_only, past events are dropped and
     repeating events show their next occurrence."""
     events = _all_events()
+    if starred_only:
+        events = [e for e in events if e.get("starred")]
     if not upcoming_only:
         return events
     today = date.today()

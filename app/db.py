@@ -84,6 +84,7 @@ MIGRATIONS = {
         "google_id": "TEXT",
         "google_updated": "TEXT",
         "synced_hash": "TEXT",
+        "starred": "INTEGER NOT NULL DEFAULT 0",  # local only; never sent to Google
     },
     "agent_actions": {
         "turn": "TEXT",

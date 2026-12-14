@@ -35,6 +35,8 @@
       <input name="title" value="{{ e.title }}" required>
     </label>
 
+    <label class="check"><input type="checkbox" name="starred" value="1" {% if e.starred %}checked{% endif %}> &#9733; Starred (show on home page)</label>
+
     <label class="check"><input type="checkbox" name="all_day" value="1" id="all_day" {% if e.all_day %}checked{% endif %}> All day</label>
 
     <div class="row">

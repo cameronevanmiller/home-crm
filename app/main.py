@@ -105,7 +105,7 @@ def home(request: Request):
             "request": request,
             "active_tab": "home",
             "people": tools.list_people(),
-            "events": tools.list_events(),
+            "events": tools.list_events(starred_only=True),
             "lists": tools.list_lists(),
             "items_by_list": {l["id"]: tools.list_items(l["id"]) for l in tools.list_lists()},
         },
@@ -124,10 +124,11 @@ def add_event(
     all_day: str = Form(""),
     recurrence: str = Form(""),
     recur_until: str = Form(""),
+    starred: str = Form(""),
 ):
     values = _event_form_values(title, starts_at, ends_at, all_day, location, notes,
                                 assigned_to, recurrence, recur_until)
-    tools.add_event(created_by=created_by, **values)
+    tools.add_event(created_by=created_by, starred=bool(starred), **values)
     return RedirectResponse("/", status_code=303)
 
 
@@ -160,11 +161,19 @@ def edit_event(
     all_day: str = Form(""),
     recurrence: str = Form(""),
     recur_until: str = Form(""),
+    starred: str = Form(""),
     back: str = Form("/"),
 ):
     values = _event_form_values(title, starts_at, ends_at, all_day, location, notes,
                                 assigned_to, recurrence, recur_until)
     tools.update_event(event_id, **values)
+    tools.set_starred(event_id, bool(starred))
+    return RedirectResponse(_safe_back(back), status_code=303)
+
+
+@app.post("/events/{event_id}/star")
+def star_event(event_id: int, starred: str = Form(""), back: str = Form("/")):
+    tools.set_starred(event_id, bool(starred))
     return RedirectResponse(_safe_back(back), status_code=303)
 
 
